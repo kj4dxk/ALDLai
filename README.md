@@ -22,7 +22,7 @@ visible. [Connection behavior and validation](docs/Connections.md).
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
 application/ECU choices in the right pane, including the original website's
 application and bit notes. **Save and connect** remembers the selection in
-`Documents/ALDLai/config.toml`. Moving, renaming, or deleting that file brings
+`config.toml beside the EXE`. Moving, renaming, or deleting that file brings
 setup back on the next launch. [Decoder coverage and validation](docs/WinALDL-Profiles.md).
 The small square hamburger button at the top collapses the sidebar to icons;
 click it again to expand. Hover an icon for its name. The current page stays open.
@@ -147,7 +147,7 @@ alone is not an ALDL electrical interface. The EXE does not install USB drivers.
 
 On first run the app opens **Config** without connecting to the cable. Choose
 year, engine size, and the matching application/ECU, then **Save and connect**.
-Setup creates `Documents/ALDLai/config.toml` and profiles with
+Setup creates `config.toml beside the EXE` and profiles with
 MQTT disabled and `serial_number = "auto"`. Exactly
 one available FT232R is selected automatically. Existing files are preserved.
 With no cable or driver, the dashboard still opens and displays connection status.
@@ -164,11 +164,12 @@ py -3 -m venv .venv
 
 ### 2. Create your local configuration
 
-Find your actual Windows **Documents** folder (it may be redirected to OneDrive).
-The EXE creates an `ALDLai` folder there automatically. For manual setup, copy:
+Keep the EXE in a writable folder. Settings, logs and maps are saved beside it.
+Existing Documents settings are copied once if no config.toml exists beside the EXE;
+old recordings stay in their original folder. For manual setup, copy:
 
-- `config/config.example.toml` to `Documents/ALDLai/config.toml`.
-- The `config/profiles` folder to `Documents/ALDLai/profiles`.
+- `config/config.example.toml` to `config.toml beside the EXE`.
+- The `config/profiles` folder to `profiles/ beside the EXE`.
 
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
 USB serial (or keep `"auto"` for one FT232R); use `backend = "ft232r_d2xx"` and `baudrate = 4800`.
@@ -199,12 +200,12 @@ Use this console launch first so startup errors remain visible. For later launch
 double-click `launch_display.pyw` to use the same local environment without a console.
 The dashboard opens on the right half of the screen and connects automatically.
 At startup it reads the newest compatible recording with complete data from
-`Documents/WinALDL` and displays its last 60 samples, newest at the left.
+`the EXE folder` and displays its last 60 samples, newest at the left.
 Empty or unreadable newer files are skipped. A RECORDED banner shows the file
 and sample date/time until live frames replace the recorded history. Historical
 samples are never republished to MQTT or appended to a new recording.
 Turn the ignition on; the dashboard waits when the ECM sends no frames.
-Logging starts automatically in `Documents/WinALDL`. Keep each `.meta.toml` file
+Logging starts automatically in `the EXE folder`. Keep each `.meta.toml` file
 with its matching `_LOG.txt` recording. Close the window normally to flush the log
 and release the cable. The Clear Faults button displays manual instructions;
 it does not electronically clear the ECM.
@@ -313,7 +314,7 @@ through `submit()`. The dashboard feeds the same stream used for display/logging
 it never opens a second FTDI connection. Broker failures do not stop the van display
 or logging. The display shows MQTT connection/publish status.
 
-Credentials are read from the plaintext `Documents/ALDLai/config.toml`
+Credentials are read from the plaintext `config.toml beside the EXE`
 `[mqtt]` section. Use your own broker address and credentials. The old
 `ALDLai-mqtt.json` file is supported only when explicitly loaded by a caller;
 it is no longer the dashboard default. Keep credential files outside Git.
@@ -360,7 +361,7 @@ An older running version requires one manual restart to load this handler.
 
 ### ALDLai TOML configuration (format version 1)
 
-The active application config is now `Documents/ALDLai/config.toml`, with shared
+The active application config is now `config.toml beside the EXE`, with shared
 `[transport]` FT232R settings and `[mqtt]` credentials. `active_profile` selects a
 relative vehicle profile. Current selection remains `profiles/16146299.toml`
 for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The application reads the selected vehicle identity, decoder TPS
@@ -369,7 +370,7 @@ the same TOML; the old `Documents/ALDLai-mqtt.json` is no longer the default.
 Its contents remain untouched as a legacy copy. Credentials stay local.
 
 `config/config.example.toml` is a placeholder-only source template. The two
-profiles in `config/profiles/` are also installed under Documents/ALDLai/profiles.
+profiles in `config/profiles/` are also installed in `profiles/` beside the EXE.
 `16146299.toml` is the active 1992 GMC G2500 Vandura 5.7L TBI / 700R4 profile (WinALDL decoder 16144288).
 `1227747.toml` records the 1991 GMC C1500 2WD 5.7L TBI and
 transmission 700R4 (owner-confirmed). The C1500's ECM is provisional pending label/PROM confirmation;
@@ -416,3 +417,17 @@ MQTT credentials, and recordings are not bundled. The build does not bundle or
 install the FTDI Windows driver. `ALDLai.exe --smoke-test report.json` exercises
 first-run setup, the actual Tk dashboard, bundled MQTT support, logging, and
 normal close in a temporary configuration without opening USB or MQTT connections.
+
+### Observed maps
+
+**Maps** builds BLM and INT averages (counts), O2 averages (volts), and sample counts
+from running-engine frames, including open-loop operation. Rows are RPM bins;
+columns are manifold absolute pressure in kPa. These are observed data, not
+ECM tune tables. Tap a map button; drag or scroll the grid to see all cells.
+Cells invert their background and text colors briefly as samples arrive.
+
+Each map is saved atomically to its own `map-<decoder>-<PROM>-<metric>.json`
+file beside the EXE, restored at startup, and updated during live reception.
+Decoder/PROM identities stay separate. Blank cells have no samples. Recording
+playback is not accumulated again. Logs and config.toml now share the EXE folder;
+source runs use the project folder. Keep the EXE and its data together when moving it.

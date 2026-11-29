@@ -19,8 +19,9 @@ from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
 from g2500_aldl.display_labels import short_label,full_label
 from g2500_aldl.uptime import uptime_text
+from g2500_aldl.storage import application_directory
 
-# Vehicle and cable selection come from Documents/ALDLai/config.toml.
+# Vehicle and cable selection come from config.toml beside the EXE.
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
 IRRELEVANT = '#cccccc'
@@ -180,7 +181,7 @@ def display_values(snapshot, latest=False):
     return values
 
 
-def receive(stop, messages, logger, mqtt=None, settings=None):
+def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
     """One connection owner for both backends; close before interruptible retry."""
     settings = settings or AppConfig.load()
     serial = settings.serial_number
@@ -262,6 +263,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
                             delay=1
                             if stop.is_set():break
                             snapshot=decode_frame(payload,settings.decoder)
+                            if maps is not None:maps.observe(snapshot,received)
                             logger.submit(snapshot,received)
                             if mqtt is not None:mqtt.submit(snapshot,received)
                             timestamp=(datetime.now()-timedelta(seconds=max(0,time.monotonic()-received))).strftime('%H:%M:%S')
@@ -296,6 +298,8 @@ class VanDisplay:
         self.offline=offline or setup_only
         self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
+        from g2500_aldl.maps import ObservedMaps
+        self.maps=ObservedMaps(log_directory or application_directory(),self.settings.decoder.data_standard)
         self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
         self.root.configure(bg=BACKGROUND)
         # Use the primary monitor's usable area, keeping the taskbar accessible.
@@ -323,9 +327,9 @@ class VanDisplay:
         self.sidebar_subtitle.pack(fill='x',padx=18,pady=(0,26))
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
-        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
+        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Log',self.show_log),
-                             ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+                             ('Maps',self.show_maps),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
             row.pack_propagate(False)
             self.nav_rows[name]=row
@@ -381,15 +385,15 @@ class VanDisplay:
                 messages.put(('recorded',saved))
             except (OSError,ValueError):
                 messages.put(('recorded',None))
-        threading.Thread(target=restore_history,args=(log_directory or documents_directory()/'WinALDL',self.settings.decoder,self.messages),daemon=True).start()
-        self.worker = threading.Thread(target=self.stop.wait,daemon=True) if self.offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
+        threading.Thread(target=restore_history,args=(log_directory or application_directory(),self.settings.decoder,self.messages),daemon=True).start()
+        self.worker = threading.Thread(target=self.stop.wait,daemon=True) if self.offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings,self.maps), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
         self.poll_timer=self.root.after(100,self.poll)
         if setup_only:
             self.configure_vehicle()
-            self.footer.configure(text='Choose your vehicle, then Save and connect. Settings: Documents/ALDLai/config.toml',fg='#aaaaaa')
+            self.footer.configure(text='Choose your vehicle, then Save and connect. Settings: config.toml beside the EXE',fg='#aaaaaa')
             for label,button in self.nav_buttons.items():
                 if label!='Config':button.configure(state='disabled')
 
@@ -404,7 +408,7 @@ class VanDisplay:
                     self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: messages.put(('close',None)),decoder_config=self.settings.decoder)
                 else:self.mqtt_error='MQTT disabled'
             except (ImportError, ValueError, OSError):
-                self.mqtt_error='MQTT unavailable: check Documents/ALDLai/config.toml'
+                self.mqtt_error='MQTT unavailable: check config.toml beside the EXE'
         else:self.mqtt_error='Offline package verification'
 
     def activate_profile(self,change):
@@ -481,6 +485,9 @@ class VanDisplay:
         return rows
 
     def paint(self):
+        if getattr(self,'active_page','Dashboard')=='Maps':
+            self.pages['Maps'].refresh()
+            return
         if getattr(self,'active_page','Dashboard')=='Gauges':
             from g2500_aldl.gauges import draw
             status=self.live_status_text()
@@ -620,8 +627,9 @@ class VanDisplay:
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
         if self.previous_log_errors:log_text+='  |  EARLIER LOG: '+self.previous_log_errors[-1]
+        if self.maps.error:log_text+=' | '+self.maps.error
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
-        if self.setup_only:log_text='Choose your vehicle, then Save and connect. Settings: Documents/ALDLai/config.toml'
+        if self.setup_only:log_text='Choose your vehicle, then Save and connect. Settings: config.toml beside the EXE'
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
                               font=('Consolas',-max(self.touch_target*14//48,size-2)))
 
@@ -779,7 +787,8 @@ class VanDisplay:
         if self.worker.is_alive():self.root.after(50,self.await_close)
         else:
             self.logger.request_close()
-            if self.logger.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
+            self.maps.request_close()
+            if self.logger.done.is_set() and self.maps.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
                 if getattr(self,'restart_settings',None) is not None:
                     root=self.root;settings=self.restart_settings
                     collapsed=self.sidebar_collapsed
@@ -864,6 +873,12 @@ class VanDisplay:
     def show_focused(self):self.show_page('Focused')
 
     def show_gauges(self):self.show_page('Gauges')
+
+    def show_maps(self):
+        if 'Maps' not in self.pages:
+            from g2500_aldl.map_view import MapView
+            self.pages['Maps']=MapView(self.view_host,self.maps)
+        self.show_page('Maps')
 
     def show_log(self):
         from g2500_aldl.touch_ui import pixels
@@ -955,10 +970,12 @@ def main():
     root=tk.Tk()
     try:
         from g2500_aldl.selection import selection_required
+        from g2500_aldl.configuration import migrate_legacy_configuration
+        migrate_legacy_configuration()
         VanDisplay(root,setup_only=selection_required())
         root.mainloop()
     except Exception as exc:
-        messagebox.showerror('ALDLai startup',f'Unable to open ALDLai:\n{exc}\n\nCheck Documents/ALDLai/config.toml and folder permissions.',parent=root)
+        messagebox.showerror('ALDLai startup',f'Unable to open ALDLai:\n{exc}\n\nCheck config.toml beside the EXE and folder permissions.',parent=root)
         root.destroy()
 
 if __name__=='__main__':main()

@@ -11,7 +11,26 @@ from .decoder import DecoderConfig
 
 
 def default_config_path():
-    return documents_directory() / 'ALDLai' / 'config.toml'
+    from .storage import application_directory
+    return application_directory() / 'config.toml'
+
+
+def migrate_legacy_configuration():
+    """Copy the previous Documents settings once; leave all old files intact."""
+    import json,re,shutil
+    destination=default_config_path()
+    source=documents_directory()/'ALDLai'/'config.toml'
+    if destination.exists() or not source.exists() or destination.resolve()==source.resolve():return
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    old=source.parent/'profiles'
+    if old.exists():
+        target=destination.parent/'profiles';target.mkdir(exist_ok=True)
+        for profile in old.glob('*.toml'):
+            if not (target/profile.name).exists():shutil.copyfile(profile,target/profile.name)
+    text=source.read_text(encoding='utf-8')
+    # Preserve the explicit selection during this intentional storage migration.
+    text=re.sub(r'(?m)^location\s*=.*$',lambda m:'location = '+json.dumps(str(destination.resolve())),text)
+    with destination.open('x',encoding='utf-8') as stream:stream.write(text)
 
 
 def ensure_user_configuration(path=None):

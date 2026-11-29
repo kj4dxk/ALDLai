@@ -58,6 +58,7 @@ def smoke_test(output):
             snapshot=decode_frame(raw,settings.decoder)
             received=time.monotonic()
             ui.logger.submit(snapshot,received)
+            ui.maps.observe(snapshot,received)
             ui.messages.put(('frame',('12:00:00',snapshot,received)))
             loggers=[ui.logger]
             def switch(length):
@@ -89,6 +90,10 @@ def smoke_test(output):
                 from .gauges import GAUGES
                 assert sum(text.startswith(tuple(g[0]+' · ' for g in GAUGES)) for text in rendered)==10
                 report['gauges']=True
+                ui.show_maps();root.update_idletasks();ui.paint()
+                assert ui.pages['Maps'].winfo_manager()=='pack'
+                assert ui.maps.view('BLM')[1]
+                report['maps']=True
                 ui.configure_vehicle()
                 from .connections import available_ports
                 assert isinstance(available_ports(),tuple)
@@ -123,6 +128,8 @@ def smoke_test(output):
             assert [len(group[0].snapshot.raw) for group in rows]==[23,20,23]
             assert all(group[0].snapshot.rpm==750 for group in rows)
             assert ui.logger.done.is_set()
+            assert ui.maps.done.is_set()
+            assert len(list((folder/'WinALDL').glob('map-*.json')))==4
             report.update(version=__version__,first_run_config=True,mqtt_bundled=True,
                           log_round_trip=True,graceful_close=True,profile_switches=2,
                           decoder_families=len(PROFILES),config_navigation=True,selection_persistence=True,

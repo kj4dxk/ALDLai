@@ -55,7 +55,8 @@ class WinALDLLogger:
     """
     def __init__(self,directory=None,retry_seconds=2,max_pending=10000,decoder_config=None,started=None):
         self.decoder_config=decoder_config
-        self.directory=Path(directory) if directory else documents_directory()/'WinALDL'
+        from .storage import application_directory
+        self.directory=Path(directory) if directory else application_directory()
         self.retry_seconds=retry_seconds
         self.max_pending=max_pending
         self.started=time.monotonic() if started is None else started

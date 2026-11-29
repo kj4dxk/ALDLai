@@ -21,7 +21,7 @@ There are no dropdowns. Rows and navigation controls use DPI-scaled 48-DIP touch
 targets. Config is the first navigation item. The hamburger button collapses it.
 The website's application list and bit notes are shown below the choices. Confirm
 your installed ECM/PROM: year and engine alone do not uniquely identify a stream.
-Save and connect stores the choice in Documents/ALDLai/config.toml. Setup only
+Save and connect stores the choice in config.toml beside the EXE. Setup only
 appears again if that file is moved, renamed, or deleted, or Config is clicked.
 All 14 original WinALDL 1.10a families are implemented; the separately researched
 A179 G2500 and A058 C1500 interpretations remain available. G2500 is preselected.
@@ -40,7 +40,10 @@ and window use the amber engine icon with large GM lettering.
 
 MQTT is optional and disabled in fresh configurations. To enable it, add your
 own [mqtt] section to config.toml. No account credentials are embedded.
-Logs are created in Documents/WinALDL. The latest compatible recording is
+Logs are created beside the EXE. Settings (config.toml and profiles), logs,
+and map-*.json files travel with the EXE. Use a writable folder. Old Documents
+settings are copied once when no config.toml exists beside the EXE; old logs
+are left intact in their original folder. The latest compatible recording is
 displayed at startup until fresh vehicle data arrives. Close normally to flush
 the log and release USB. Do not run another reader against the same cable.
 
@@ -54,3 +57,9 @@ Bundled third-party notices are in third_party_licenses inside the executable
 and alongside it in the optional portable ZIP. Python/Tk retain their notices;
 Paho MQTT retains its Eclipse licenses. PyInstaller's bootloader is distributed
 under its license exception. The FTDI driver is not bundled or relicensed.
+
+Maps shows observed BLM, INT and O2 averages and sample counts by RPM and MAP
+pressure. These are measurements, not tune tables. Only running-engine samples
+within the displayed axes are included, including open-loop operation. Separate
+files for decoder/PROM/metric prevent mixing calibrations. Inverted cells are
+receiving new samples. Drag the grid or use the scrollbars to see all cells.

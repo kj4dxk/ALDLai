@@ -23,3 +23,7 @@ ALDLai-mqtt.json
 *mqtt-credentials*.json
 
 config.toml
+*_LOG.txt
+*_LOG.meta.toml
+map-*.json
+/profiles/
