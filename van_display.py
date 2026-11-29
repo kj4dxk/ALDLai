@@ -217,9 +217,17 @@ class VanDisplay:
     def rows(self):
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
-        rows += [('data',name.replace('_',' '),full.replace('_',' ')) for name,full,_,_ in SENSORS]
+        # Keep source indices explicit so display ordering never changes decoding
+        # or associates a history/nominal value with the wrong row.
+        rich_index=next(i for i,r in enumerate(FLAG_ROWS) if r[:2]==('MWAF1',6))
+        rich=FLAG_ROWS[rich_index]
+        for i,(name,full,_,_) in enumerate(SENSORS):
+            rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
+            if name=='O2':
+                rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
         rows += [('section','STATUS FLAGS - filled green = 1; red ring = 0')]
-        rows += [('flag',short,full) for _,_,short,full in FLAG_ROWS]
+        rows += [('flag',short,full,len(SENSORS)+i)
+                 for i,(_,_,short,full) in enumerate(FLAG_ROWS) if i!=rich_index]
         return rows
 
     def paint(self):
@@ -288,6 +296,7 @@ class VanDisplay:
                 c.create_text(acronym_width+5,yy+4,text=dtc,anchor='nw',
                               width=w-acronym_width-12,fill=GREEN,font=name_font)
             else:
+                value_row=row[3]
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
@@ -309,8 +318,9 @@ class VanDisplay:
                         cx=start+(j+0.5)*value_width
                         cy=yy+row_height/2
                         c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                      fill=GREEN if value else '#000000',
-                                      outline=GREEN if value else '#ff3030',width=2)
+                                      fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000',
+                                      outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH'
+                                              else (GREEN if value else '#ff3030'),width=2)
                     else:
                         color=GREEN
                         if row[1]=='O2':
