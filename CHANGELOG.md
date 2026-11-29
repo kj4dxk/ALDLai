@@ -1,5 +1,13 @@
 # Release notes
 
+## 2026.11.28.2211
+
+- License kj4dxk-owned original code and documentation under CC BY-SA 3.0 Unported.
+- Include full license text and repository-wide scope, preserving all third-party terms and previous grants.
+- Include licensing files in Python package distributions.
+
+Licensing and documentation update; runtime behavior unchanged.
+
 ## 2026.11.28.2205
 
 - Identify the 1992 GMC G2500 Vandura, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.

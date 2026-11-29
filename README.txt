@@ -1,4 +1,4 @@
-G2500 / C1500 ALDL Python library 2026.11.28.2205 - FT232R direct USB
+G2500 / C1500 ALDL Python library 2026.11.28.2211 - FT232R direct USB
 ================================================
 
 This release focuses ONLY on FT232R access through FTDI's D2XX API.
@@ -116,3 +116,9 @@ provenance.json / sha256-manifest.json - source and saved-file checks
 
 The source library and test/research material are for the user's project. No new
 redistribution license is asserted for material derived from WinALDL.
+
+LICENSING
+Original code and documentation owned by kj4dxk are licensed repository-wide
+under Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).
+See LICENSING.md for scope and LICENSE-ORIGINAL-CC-BY-SA-3.0.txt for full terms.
+Third-party and WinALDL-derived portions retain their existing terms.

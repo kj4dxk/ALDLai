@@ -1,7 +1,7 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2205**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2211**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
@@ -121,7 +121,14 @@ Raw van recordings, installers, DLLs, distributions and Ghidra databases remain 
 
 Earlier versions remain in the existing Synology archives. Git history begins with the current 0.3.0 source snapshot; earlier commit history has not been fabricated. Future source changes will be committed here.
 
-This repository is public. No new redistribution license is asserted for WinALDL-derived material; existing provenance and attribution remain in the source.
+## Licensing
+
+Original code and documentation owned by **kj4dxk** are licensed repository-wide
+under **CC BY-SA 3.0 Unported**. See [licensing scope and third-party exclusions](LICENSING.md)
+and the [full license](LICENSE-ORIGINAL-CC-BY-SA-3.0.txt).
+WinALDL-derived material, GM specifications, TunerPro definitions, and other
+third-party portions retain their existing terms and attribution. No additional
+third-party redistribution permission is asserted.
 
 ## Display-only van dashboard
 
