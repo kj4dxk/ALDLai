@@ -78,30 +78,30 @@ def dtc_text(snapshot):
 
 # WinALDL flag registers/bits, with abbreviations expanded for this van.
 FLAG_ROWS = (
-    ('MW2',0,'MW2 VSS','Road speed pulse occurred (6.25 ms check)'),
-    ('MW2',1,'MW2 OL IDLE','Open-loop idle for AIR switch engagement'),
-    ('MW2',2,'MW2 DRP','Reference pulse occurred (6.25 ms check)'),
-    ('MW2',3,'MW2 TEST','Factory test mode'),
-    ('MW2',4,'MW2 DIAG','Diagnostic mode'),
-    ('MW2',5,'MW2 ALDL','Assembly Line Diagnostic Link mode'),
-    ('MW2',6,'MW2 REG IDLE','Regular idle (⭕ first time; 🟢 regular)'),
-    ('MW2',7,'MW2 IDLE','Idle'),
-    ('MWAF1',0,'MWAF1 FLOOD','Cranked in clear-flood mode'),
-    ('MWAF1',1,'MWAF1 BLM','Learn storage enabled'),
-    ('MWAF1',2,'MWAF1 LOW BAT','Low battery'),
-    ('MWAF1',3,'MWAF1 AF PARK','Cold Park-to-Drive air/fuel decay complete'),
-    ('MWAF1',4,'MWAF1 ASYNC','Asynchronous fuel delivery'),
-    ('MWAF1',5,'MWAF1 CL IDLE','Closed loop for open-loop-idle condition'),
-    ('MWAF1',7,'MWAF1 CL','Closed-loop oxygen feedback active'),
-    ('MWAF1',6,'MWAF1 RICH','Rich mixture'),
-    ('MCU2IO',0,'MCU2IO AIR','AIR switch solenoid engaged'),
-    ('MCU2IO',1,'MCU2IO DIVERT','AIR divert solenoid engaged'),
-    ('MCU2IO',2,'MCU2IO OF3','Governor overspeed light'),
-    ('MCU2IO',3,'MCU2IO TCC','Torque converter clutch locked'),
-    ('MCU2IO',4,'MCU2IO PN','Park / neutral input'),
-    ('MCU2IO',5,'MCU2IO NO HIGH','High-gear switch (0=high gear active)'),
-    ('MCU2IO',6,'MCU2IO FRTH','Not used'),
-    ('MCU2IO',7,'MCU2IO NO AC','No air-conditioning request'),
+    ('MW2',0,'MW2 b0','Road speed pulse occurred (6.25 ms check)'),
+    ('MW2',1,'MW2 b1','Open-loop idle for AIR switch engagement'),
+    ('MW2',2,'MW2 b2','Reference pulse occurred (6.25 ms check)'),
+    ('MW2',3,'MW2 b3','Factory test mode'),
+    ('MW2',4,'MW2 b4','Diagnostic mode'),
+    ('MW2',5,'MW2 b5','Assembly Line Diagnostic Link mode'),
+    ('MW2',6,'MW2 b6','Regular idle (⭕ first time; 🟢 regular)'),
+    ('MW2',7,'MW2 b7','Idle'),
+    ('MWAF1',0,'MWAF1 b0','Cranked in clear-flood mode'),
+    ('MWAF1',1,'MWAF1 b1','Learn storage enabled'),
+    ('MWAF1',2,'MWAF1 b2','Low battery'),
+    ('MWAF1',3,'MWAF1 b3','Cold Park-to-Drive air/fuel decay complete'),
+    ('MWAF1',4,'MWAF1 b4','Asynchronous fuel delivery'),
+    ('MWAF1',5,'MWAF1 b5','Closed loop for open-loop-idle condition'),
+    ('MWAF1',7,'MWAF1 b7','Closed-loop oxygen feedback active'),
+    ('MWAF1',6,'MWAF1 b6','Rich mixture'),
+    ('MCU2IO',0,'MCU2IO b0','AIR switch solenoid engaged'),
+    ('MCU2IO',1,'MCU2IO b1','AIR divert solenoid engaged'),
+    ('MCU2IO',2,'MCU2IO b2','Governor overspeed light'),
+    ('MCU2IO',3,'MCU2IO b3','Torque converter clutch locked'),
+    ('MCU2IO',4,'MCU2IO b4','Park / neutral input'),
+    ('MCU2IO',5,'MCU2IO b5','High-gear switch (0=high gear active)'),
+    ('MCU2IO',6,'MCU2IO b6','Not used'),
+    ('MCU2IO',7,'MCU2IO b7','No air-conditioning request'),
 )
 
 class ReferencePulseAverage:
@@ -405,9 +405,7 @@ class VanDisplay:
             rows.append(('section','STATUS FLAGS - green=1; red ring=0; gray=N/A'))
             for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
                 short=f'{reg.split(" (")[0]} b{bit}'
-                if reg=='MW2' and bit==2:short='MW2 DRP'
-                if reg=='MWAF1' and bit==6:short='MWAF1 RICH'
-                rows.append(('flag',short,label.replace('_',' ').replace('Flag','').strip(),len(p['sensors'])+i))
+                rows.append(('flag',short,label.replace('_',' ').replace('Flag','').strip(),len(p['sensors'])+i,reg,bit))
             return rows
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
@@ -420,18 +418,15 @@ class VanDisplay:
             if c1500 and i>=13:continue
             rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
             if name=='O2':
-                rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
+                rows.append(('flag',f'{rich[0]} b{rich[1]}',rich[3],len(SENSORS)+rich_index,rich[0],rich[1]))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
         for i,(register,bit,short,full) in enumerate(FLAG_ROWS):
             if i==rich_index:continue
             if c1500:
                 full=self.settings.decoder.definitions[0][register][bit].replace('_',' ')
-                short={('MW2',1):'MW2 ESC PE',('MWAF1',0):'MWAF1 FLOOD',
-                       ('MWAF1',3):'MWAF1 4-3',('MWAF1',5):'MWAF1 OLD HIGH',
-                       ('MCU2IO',2):'MCU2IO AC DIS',('MCU2IO',5):'MCU2IO HG SW'}.get((register,bit),short)
-            rows.append(('flag',short,full,len(SENSORS)+i))
-            if short=='MW2 DRP':
-                rows.append(('derived','DRP 60S','Reference pulse set - last 60 seconds',-1))
+            rows.append(('flag',f'{register} b{bit}',full,len(SENSORS)+i,register,bit))
+            if (register,bit)==('MW2',2):
+                rows.append(('derived','MW2 b2 60S','Reference pulse set - last 60 seconds',-1))
         return rows
 
     def paint(self):
@@ -496,7 +491,7 @@ class VanDisplay:
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 legacy=self.settings.decoder.data_standard.startswith('legacy_')
                 nominal='' if legacy else (('' if self.settings.decoder.profile=='1227747' else '46.7-100 %') if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row])
-                if row[0]=='flag' and row[1]=='MW2 DRP':
+                if row[0]=='flag' and row[4:6]==('MW2',2):
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
                     cy=yy+row_height/2
@@ -524,10 +519,11 @@ class VanDisplay:
                             count=len(profile(self.settings.decoder.data_standard)['sensors'])
                         else:count=len(SENSORS)
                         relevant=self.history[j][3][value_row-count]
-                        fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000'
-                        outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH' else (GREEN if value else '#ff3030')
+                        rich_bit=row[4:6]==('MWAF1',6)
+                        fill=(O2_RICH if rich_bit else GREEN) if value else '#000000'
+                        outline=(O2_RICH if value else O2_LEAN) if rich_bit else (GREEN if value else '#ff3030')
                         if not relevant: fill=outline=IRRELEVANT
-                        if relevant and row[1]!='MWAF1 RICH':
+                        if relevant and not rich_bit:
                             c.create_text(cx,cy,text='🟢' if value else '⭕',
                                           font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if value else '#ff0000')
                         else:

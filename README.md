@@ -24,6 +24,8 @@ available engines and ECUs immediately.
 **Focused**, immediately after Dashboard, shows the same sensor/flag table,
 nominals, colors, and history without vehicle headings, fault-code block,
 logging footer, or MQTT status. Logging and publication continue while viewing it.
+Flag acronyms use the WinALDL register and bit, such as `MW2 b2` and `MWAF1 b6`;
+expanded descriptions stay in the Full Name column.
 Clear Faults contains the complete G2500 manual-reset instructions, including
 ECM B versus ECM I, the 30-second disconnect, stored intermittent codes, and
 learned fuel corrections.

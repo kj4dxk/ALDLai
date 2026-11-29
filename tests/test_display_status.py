@@ -4,6 +4,20 @@ from van_display import FLAG_ROWS, flag_relevance
 
 
 class ApplicabilityTests(unittest.TestCase):
+    def test_register_bit_names_keep_descriptions_separate(self):
+        from types import SimpleNamespace
+        from van_display import VanDisplay
+        from g2500_aldl.decoder import DecoderConfig
+        for standard in ('a179','a058',*(f'legacy_{i}' for i in range(14))):
+            ui=VanDisplay.__new__(VanDisplay);ui.settings=SimpleNamespace(decoder=DecoderConfig(data_standard=standard))
+            flags=[r for r in ui.rows() if r[0]=='flag']
+            for row in flags:
+                self.assertEqual(row[1],f'{row[4].split(" (")[0]} b{row[5]}')
+                self.assertTrue(row[2])
+            labels={r[4:6]:r for r in flags}
+            if ('MW2',2) in labels:self.assertEqual(labels['MW2',2][1],'MW2 b2')
+            if ('MWAF1',6) in labels:self.assertEqual(labels['MWAF1',6][1],'MWAF1 b6')
+
     def flags(self, raw):
         return {(r,b):v for (r,b,*_),v in zip(FLAG_ROWS,flag_relevance(decode_frame(raw)))}
 
