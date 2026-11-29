@@ -2,7 +2,7 @@
 
 - This repository is public under kj4dxk/ALDLai at the owner's explicit request. Keep credentials and raw captures out of Git. Do not add collaborators without explicit user instructions.
 - Commit source changes here; use version tags for concrete releases. Do not invent historical commits.
-- Active hardware work is FT232R through FTDI D2XX. Leave the existing COM reader unchanged unless requested.
+- Supported connections are FT232R through FTDI D2XX and compatible WinALDL sampling cables through Windows COM, explicitly authorized by the owner. Keep both reconnecting automatically; never scan ports by opening them or silently switch physical adapters.
 - Raw vehicle/USB captures remain local or on Synology in the ignored captures folder. Do not commit credentials, driver DLLs, executables, build outputs or Ghidra databases.
 - Run `python -m unittest discover -s tests -v` for relevant changes. Recording-dependent tests may skip when local captures are unavailable; report those skips.
 

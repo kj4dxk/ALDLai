@@ -8,7 +8,11 @@ It extracts its runtime to your Windows temporary folder while running.
 Connect a compatible FT232R ALDL cable. Its FTDI Windows USB driver is required;
 Windows normally obtains it automatically. If the driver is missing, use the
 official driver from https://ftdichip.com/drivers/d2xx-drivers/ . The EXE does not
-install drivers, change your COM configuration, or require a COM-port setting.
+install drivers or change Windows COM configuration. Config also supports
+compatible WinALDL sampling cables through Windows COM: tap Windows COM port,
+tap the adapter in the automatically refreshed list, then Save and connect.
+Both direct FTDI and COM automatically reconnect after cable/driver errors.
+USB COM serial identity follows the adapter when its COM number changes.
 
 First run shows Config in the right pane, with navigation on the left.
 Choose year, engine size, and the matching vehicle application / ECU. The

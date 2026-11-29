@@ -64,6 +64,13 @@ class AppConfig:
     serial_number: str
     baudrate: int
     auto_profile: bool = True
+    backend: str = 'ft232r_d2xx'
+    com_port: str = ''
+    com_serial: str = ''
+    com_vid: int = 0
+    com_pid: int = 0
+    com_interface: str = ''
+    com_hwid: str = ''
 
     @classmethod
     def load(cls, path=None):
@@ -76,8 +83,8 @@ class AppConfig:
         profile_path = (path.parent / data['active_profile']).resolve()
         profile,selected=profile_details(profile_path)
         transport = data['transport']
-        if transport['backend'] != 'ft232r_d2xx':
-            raise ValueError('Only FT232R D2XX is configured')
+        backend=transport['backend']
+        if backend not in ('ft232r_d2xx','com'):raise ValueError('Unknown connection backend')
         serial = transport['serial_number']
         baud = transport['baudrate']
         if not isinstance(serial, str) or not serial or type(baud) is not int or baud <= 0:
@@ -99,7 +106,19 @@ class AppConfig:
                 profile={'vehicle':dict(year=match.year,make='GM',model=match.description,engine=match.engine),
                          'ecu':dict(service_number=match.ecu,physically_verified=False,datastream=match.standard)}
             auto=False
-        return cls(profile_path,profile['vehicle'],profile['ecu'],selected,serial,baud,auto)
+        if baud not in (2400,4800):raise ValueError('WinALDL sampling requires 2400 or 4800 baud')
+        options={key:transport.get(key,0 if key in ('com_vid','com_pid') else '') for key in
+                 ('com_port','com_serial','com_vid','com_pid','com_interface','com_hwid')}
+        for key,value in options.items():
+            if key in ('com_vid','com_pid'):
+                if type(value) is not int or not 0<=value<=65535:raise ValueError('Invalid USB ID')
+            elif not isinstance(value,str) or '\0' in value:raise ValueError('Invalid COM identity')
+        if backend=='com' and not options['com_port']:raise ValueError('Choose a COM port in Config')
+        return cls(profile_path,profile['vehicle'],profile['ecu'],selected,serial,baud,auto,backend,**options)
+
+    @property
+    def connection_label(self):
+        return 'COM · '+self.com_port if self.backend=='com' else 'FT232R · D2XX'
 
     def for_frame_length(self,length):
         if length not in (20,23):raise ValueError('Only the two known frame lengths are supported')

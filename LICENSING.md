@@ -44,3 +44,8 @@ Robert Saar's TunerPro definition (`research/42.ads`) retain their respective
 terms and source attribution. FTDI software and other dependencies retain their
 own licenses. Original integration and documentation are covered only to the
 extent of kj4dxk's own rights, without changing any underlying third-party terms.
+
+The portable COM backend includes pySerial 3.5, copyright Chris Liechti,
+under BSD-3-Clause. Its upstream license is retained verbatim in
+`packaging/licenses/pyserial-LICENSE.txt` and bundled in the EXE and portable ZIP.
+Source: https://github.com/pyserial/pyserial/blob/v3.5/LICENSE.txt.

@@ -33,7 +33,7 @@ class GaugeTests(unittest.TestCase):
                     self.assertIn('9000 RPM',labels) # Clamp needle only, never the reading.
                     self.assertIn('0.100 V',labels)
                     self.assertIn('— kPa',labels)
-                    self.assertEqual(sum(' · ' in label for label in labels),10)
+                    self.assertEqual(sum(label.startswith(tuple(g[0]+' · ' for g in GAUGES)) for label in labels),10)
                     self.assertFalse(any(label=='ACRONYM' for label in labels))
                 ui.show_dashboard();root.update();ui.paint()
                 labels=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']

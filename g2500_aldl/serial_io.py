@@ -14,14 +14,16 @@ class SerialConfig:
     timeout: float = 0.25
     dtr: bool = True
     rts: bool = True
+    frame_length: int | None = 23
 
     def __post_init__(self):
-        if not isinstance(self.port, str) or not self.port.strip():
+        if not isinstance(self.port, str) or not self.port.strip() or '\0' in self.port:
             raise ValueError('An explicit serial port is required')
-        if self.baudrate not in (2400, 4800):
+        if type(self.baudrate) is not int or self.baudrate not in (2400, 4800):
             raise ValueError('WinALDL adapter baud must be 2400 or 4800')
-        if not isinstance(self.timeout,(int,float)) or not isfinite(self.timeout) or self.timeout <= 0:
-            raise ValueError('timeout must be finite and positive')
+        if type(self.timeout) not in (int,float) or not isfinite(self.timeout) or not 0<self.timeout<=1:
+            raise ValueError('timeout must be finite and in (0, 1] seconds')
+        if self.frame_length not in (20,23,25,None):raise ValueError('Invalid frame length')
 
 class SerialReader:
     def __init__(self, config: SerialConfig, serial_factory=None):
@@ -30,7 +32,7 @@ class SerialReader:
         self.config = config
         self._factory = serial_factory
         self._port = None
-        self.decoder = UARTFrameDecoder()
+        self.decoder = UARTFrameDecoder(frame_length=config.frame_length)
 
     def open(self):
         if self._port is not None:

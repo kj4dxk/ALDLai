@@ -42,6 +42,7 @@ def smoke_test(output):
             if report['frozen']:
                 report['build']=json.loads((resources/'build-info.json').read_text(encoding='utf-8'))
                 assert (resources/'python311.dll').is_file()
+                assert (resources/'third_party_licenses/pyserial-LICENSE.txt').is_file()
             for name in ('research/A179.DS','research/A058.DS',
                          'assets/ALDLai.ico','assets/ALDLai.png',
                          'g2500_aldl/legacy_profiles.json','g2500_aldl/applicability.json',
@@ -82,9 +83,14 @@ def smoke_test(output):
                 report['touch_choices']=True
                 ui.show_gauges();root.update_idletasks();ui.paint()
                 rendered=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
-                assert sum(' · ' in text for text in rendered)==10
+                from .gauges import GAUGES
+                assert sum(text.startswith(tuple(g[0]+' · ' for g in GAUGES)) for text in rendered)==10
                 report['gauges']=True
                 ui.configure_vehicle()
+                from .connections import available_ports
+                assert isinstance(available_ports(),tuple)
+                assert ui.config_view.connection.port_list.winfo_class()=='Treeview'
+                report['com_support']=True
                 ui.menu_button.invoke();root.update_idletasks()
                 assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==ui.sidebar_collapsed_width
                 assert ui.config_view.winfo_manager()=='pack'

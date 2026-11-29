@@ -12,7 +12,7 @@ def selection_required(path=None):
         s.get('year')==a.year and s.get('engine')==a.engine and
         s.get('application')==a.description and s.get('data_standard')==a.standard for a in APPLICATIONS)
 
-def save_selection(application,path=None):
+def save_selection(application,path=None,transport=None):
     if application not in APPLICATIONS:raise ValueError('Unknown vehicle application')
     path=ensure_user_configuration(path)
     original=path.read_text(encoding='utf-8')
@@ -20,6 +20,17 @@ def save_selection(application,path=None):
     original=re.sub(r'(?ms)^\[selection\]\s*\n.*?(?=^\[|\Z)','',original)
     # An explicit ECU choice must not be replaced by the old two-profile guess.
     original=re.sub(r'(?m)^(\s*auto_profile\s*=\s*)(?:true|false)',r'\g<1>false',original)
+    if transport is not None:
+        allowed={'backend','com_port','com_serial','com_vid','com_pid','com_interface','com_hwid'}
+        if set(transport)-allowed:raise ValueError('Unknown connection setting')
+        def update(match):
+            block=match[0].rstrip()+'\n'
+            for key,value in transport.items():
+                line=f'{key} = {json.dumps(value,ensure_ascii=False)}\n'
+                pattern=rf'(?m)^{key}\s*=.*\n'
+                block=re.sub(pattern,lambda m:line,block) if re.search(pattern,block) else block+line
+            return block+'\n'
+        original=re.sub(r'(?ms)^\[transport\]\s*\n.*?(?=^\[|\Z)',update,original)
     fields=dict(year=application.year,engine=application.engine,application=application.description,
                 data_standard=application.standard,ecu=application.ecu,location=str(path.resolve()))
     text=original.rstrip()+'\n\n[selection]\n'+''.join(f'{k} = {json.dumps(v,ensure_ascii=False)}\n' for k,v in fields.items())
@@ -30,6 +41,8 @@ def save_selection(application,path=None):
     try:
         with os.fdopen(fd,'w',encoding='utf-8',newline='\n') as stream:
             stream.write(text);stream.flush();os.fsync(stream.fileno())
+        from .configuration import AppConfig
+        AppConfig.load(temp) # Validate the entire candidate before replacing a working file.
         os.replace(temp,path)
     finally:
         if os.path.exists(temp):os.unlink(temp)
@@ -52,7 +65,7 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     style.map('Treeview',background=[('selected','#004080')],foreground=[('selected','#ffffff')])
     frame=ttk.Frame(window,padding=24);frame.pack(fill='both',expand=True)
     frame.columnconfigure(0,weight=1)
-    frame.rowconfigure(2,weight=3,minsize=target*2);frame.rowconfigure(4,weight=2,minsize=target*2)
+    frame.rowconfigure(2,weight=3,minsize=target*2);frame.rowconfigure(5,weight=1,minsize=target)
     ttk.Label(frame,text='Choose vehicle and data stream',font=('Segoe UI',15,'bold')).grid(row=0,column=0,sticky='w')
     ttk.Label(frame,text='Tap a year, engine, and application. Swipe or scroll any list. Confirm the installed ECM/PROM.',wraplength=1100,font=('Segoe UI',12)).grid(row=1,column=0,sticky='ew',pady=(4,12))
     controls=ttk.Frame(frame);controls.grid(row=2,column=0,sticky='nsew',pady=12)
@@ -75,9 +88,12 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     table.heading('application',text='Application / ECU')
     table.column('application',width=pixels(window,360),minwidth=100,stretch=True)
     table.pack(fill='both',expand=True);touch_list(table,target)
-    ttk.Label(frame,text='WinALDL application and bit notes · swipe to read',font=('Segoe UI',12)).grid(row=3,column=0,sticky='w',pady=(0,8))
-    notes_frame=ttk.Frame(frame);notes_frame.grid(row=4,column=0,sticky='nsew')
-    notes=tk.Text(notes_frame,height=7,wrap='word',font=('Segoe UI',12),relief='flat',bg='#2b2b2b',fg='#ffffff',padx=12,pady=12)
+    from .connection_ui import build_connection
+    connection=build_connection(frame,read_toml(path).get('transport',{}) if path.exists() else {})
+    connection.grid(row=3,column=0,sticky='ew',pady=(0,8))
+    ttk.Label(frame,text='WinALDL application and bit notes · swipe to read',font=('Segoe UI',12)).grid(row=4,column=0,sticky='w',pady=(0,8))
+    notes_frame=ttk.Frame(frame);notes_frame.grid(row=5,column=0,sticky='nsew')
+    notes=tk.Text(notes_frame,height=2,wrap='word',font=('Segoe UI',12),relief='flat',bg='#2b2b2b',fg='#ffffff',padx=12,pady=12)
     notes_scroll=ttk.Scrollbar(notes_frame,command=notes.yview)
     style.configure('Vertical.TScrollbar',width=pixels(window,48),arrowsize=pixels(window,48))
     notes_scroll.pack(side='right',fill='y');notes.configure(yscrollcommand=notes_scroll.set)
@@ -86,10 +102,10 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     introduction=('WinALDL applicability reference: https://winaldl.joby.se/aldldata.htm\n\n'
         'The author says this is an incomplete list: different ECMs may share serial data, and one ECM can send different data in different applications. Confirm the installed ECM/PROM and application.\n\n'
         'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
-        'All entries here are the original 160-baud WinALDL families, using FT232R D2XX. '
+        'All entries here are the original 160-baud WinALDL families, using FT232R D2XX or a compatible COM sampling cable. '
         '“Not listed” provides manual access to every original ECU option.\n\n')
     link=ttk.Label(frame,text='Open WinALDL supported ECM types',foreground='#60cdff',cursor='hand2',font=('Segoe UI',12),padding=(12,pixels(window,16)))
-    link.grid(row=5,column=0,sticky='w')
+    link.grid(row=6,column=0,sticky='w')
     link.bind('<Button-1>',lambda e:__import__('webbrowser').open('https://winaldl.joby.se/aldldata.htm'))
     visible=[]
     def label_choices(*_):
@@ -129,13 +145,13 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
         if not table.selection():return
         selected=visible[int(table.selection()[0])]
         try:
-            save_selection(selected,path)
+            save_selection(selected,path,transport=connection.values())
             if on_save:on_save(selected)
         except (OSError,ValueError) as exc:
             messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
         pulse.stop()
     if actions_parent is None:
-        buttons=ttk.Frame(frame);buttons.grid(row=6,column=0,sticky='ew',pady=(8,0))
+        buttons=ttk.Frame(frame);buttons.grid(row=7,column=0,sticky='ew',pady=(8,0))
     else:buttons=actions_parent
     save_button=ttk.Button(buttons,text='Save and connect',command=save)
     save_button.pack(side='top' if actions_parent else 'left',fill='x',pady=4)
@@ -154,6 +170,7 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     refresh()
     frame.year_list=year_list;frame.engine_list=engine_list;frame.ecu_list=table
     frame.save_button=save_button;frame.save_pulse=pulse
+    frame.connection=connection
     return frame
 
 def choose_vehicle(parent,path=None):

@@ -21,11 +21,12 @@ notices.mkdir(exist_ok=True)
 shutil.copyfile(Path(sys.base_prefix)/'LICENSE.txt',notices/'Python-LICENSE.txt')
 tk_license=Path(sys.base_prefix)/'tcl'/'tk8.6'/'license.terms'
 if tk_license.is_file():shutil.copyfile(tk_license,notices/'Tk-license.terms')
-for package in ('paho-mqtt','pyinstaller'):
+shutil.copyfile(ROOT/'packaging/licenses/pyserial-LICENSE.txt',notices/'pyserial-LICENSE.txt')
+for package in ('paho-mqtt','pyinstaller','pyserial'):
     dist=distribution(package)
     for file in dist.files or []:
         name=str(file).lower()
-        if any(part in name for part in ('/licenses/','/copying','/copyright')):
+        if any(part in name for part in ('/license','/copying','/copyright')):
             original=Path(dist.locate_file(file))
             if original.is_file():
                 destination=notices/(package+'-'+original.name)
@@ -59,7 +60,8 @@ command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile',
          '--windowed','--name','ALDLai','--noupx','--specpath',str(ROOT/'build'),
          '--icon',str(ROOT/'assets'/'ALDLai.ico'),
          '--version-file',str(version_file), '--hidden-import','paho.mqtt.client',
-         '--copy-metadata','paho-mqtt']
+         '--copy-metadata','paho-mqtt','--hidden-import','serial.tools.list_ports',
+         '--hidden-import','serial.tools.list_ports_windows','--copy-metadata','pyserial']
 for source,target in [
     (ROOT/'assets'/'ALDLai.ico','assets'),(ROOT/'assets'/'ALDLai.png','assets'),
     (ROOT/'g2500_aldl'/'version.txt','g2500_aldl'),

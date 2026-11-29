@@ -34,7 +34,7 @@ class SaveButtonPulse:
             except Exception:pass
         self.timer=None
 
-def touch_list(tree,row_height):
+def touch_list(tree,row_height,on_select=None):
     """Select on release; swiping scrolls without changing the selection."""
     state={}
     def press(event):
@@ -53,7 +53,9 @@ def touch_list(tree,row_height):
         if not state:return
         if not state['drag']:
             item=tree.identify_row(event.y)
-            if item:tree.selection_set(item);tree.focus(item)
+            if item:
+                tree.selection_set(item);tree.focus(item)
+                if on_select:on_select()
         state.clear()
         return 'break'
     tree.bind('<ButtonPress-1>',press)

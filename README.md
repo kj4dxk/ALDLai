@@ -6,7 +6,17 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.0208**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.29.0215**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+
+In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
+in the always-visible list and **Save and connect**. The list refreshes every
+second as adapters are plugged in or removed; it never opens ports to identify
+them. Both backends reconnect automatically with interruptible 1–5 second
+retry delays. USB COM adapters with unique serial numbers are matched by USB
+identity even if their COM number changes; missing or ambiguous adapters wait
+instead of selecting another one. Adapters without a serial number use their
+saved COM assignment and available hardware ID. A disconnected selection stays
+visible. [Connection behavior and validation](docs/Connections.md).
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
@@ -146,7 +156,7 @@ For Python source users and build instructions, see
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[mqtt]"
+.\.venv\Scripts\python.exe -m pip install -e ".[serial,mqtt]"
 .\.venv\Scripts\python.exe van_display.py
 ```
 
@@ -159,7 +169,8 @@ The EXE creates an `ALDLai` folder there automatically. For manual setup, copy:
 - The `config/profiles` folder to `Documents/ALDLai/profiles`.
 
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
-USB serial (or keep `"auto"` for one FT232R); retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
+USB serial (or keep `"auto"` for one FT232R); use `backend = "ft232r_d2xx"` and `baudrate = 4800`.
+For COM, use Config's Windows COM port choice; it saves the port and USB identity.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
 The **Config** page saves `[selection]`, which controls the selected decoder and
 startup recording view. It takes precedence over the older `active_profile`
@@ -275,7 +286,7 @@ third-party redistribution permission is asserted.
 
 ## Display-only van dashboard
 
-Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows 16 decoded sensor values, 24 individual status flags and diagnostic-code status. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. Logging starts automatically; no ECM commands are transmitted.
+Run `pythonw van_display.py` from the repository folder. It connects using the saved FTDI or COM configuration, opens on the right half of the primary screen at full usable height, and shows the selected decoder's sensors, flags and fault codes. Newest readings appear at the left of the history columns. The sidebar switches Config, Dashboard, Focused, Gauges, Log and reference pages. Closing the window releases the adapter. Logging starts automatically; no ECM commands are transmitted.
 
 The display shows only decoded data: 16 sensor rows, all 24 individual operating flags, and set trouble codes. Full-name labels use a font 25% smaller than the numeric font. Units appear only in the newest reading column.
 
@@ -294,7 +305,7 @@ The top-right **Clear Faults** button displays the manual ECM memory-power reset
 ### Home Assistant MQTT
 
 Run `launch_display.pyw` to use the project-local `.venv` Python environment.
-Install dependencies there with `.venv\Scripts\python.exe -m pip install -e ".[mqtt]"`.
+Install dependencies there with `.venv\Scripts\python.exe -m pip install -e ".[serial,mqtt]"`.
 The separate `g2500_aldl/mqtt.py` module accepts decoded core `Snapshot` objects
 through `submit()`. The dashboard feeds the same stream used for display/logging;
 it never opens a second FTDI connection. Broker failures do not stop the van display

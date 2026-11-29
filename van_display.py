@@ -180,18 +180,38 @@ def display_values(snapshot, latest=False):
 
 
 def receive(stop, messages, logger, mqtt=None, settings=None):
-    """Own the FTDI handle on one worker thread; always close on exit/retry."""
+    """One connection owner for both backends; close before interruptible retry."""
     settings = settings or AppConfig.load()
     serial = settings.serial_number
     baud = settings.baudrate
+    pinned_serial=None if serial=='auto' else serial
+    from g2500_aldl.serial_io import SerialReader,SerialConfig
+    from g2500_aldl.connections import available_ports,resolve_port
+    delay=1
     while not stop.is_set():
         try:
-            messages.put(('status', f'Connecting FT232R {serial} / D2XX / {baud} baud'))
-            selected_serial=select_ftdi_device(D2XXAPI().list_devices()).serial_number if serial=='auto' else serial
-            with D2XXReader(D2XXConfig(selected_serial,baudrate=baud,frame_length=None if settings.auto_profile else settings.decoder.frame_length)) as reader:
+            messages.put(('status', f'Connecting {settings.connection_label} / {baud} baud'))
+            frame_length=None if settings.auto_profile else settings.decoder.frame_length
+            if settings.backend=='com':
+                chosen=resolve_port(settings,available_ports())
+                # Pin an identity learned from older configs for this session too.
+                from dataclasses import replace
+                if not settings.com_serial and not settings.com_hwid:settings=replace(settings,**chosen.settings())
+                connection=SerialReader(SerialConfig(chosen.device,baudrate=baud,frame_length=frame_length))
+                label=f'{chosen.device} / COM {baud}'
+            else:
+                if pinned_serial is None:pinned_serial=select_ftdi_device(D2XXAPI().list_devices()).serial_number
+                connection=D2XXReader(D2XXConfig(pinned_serial,baudrate=baud,frame_length=frame_length))
+                label=f'FT232R {pinned_serial} / D2XX {baud}'
+            with connection as reader:
                 detector=KnownProfileDetector()
-                messages.put(('status', f'CONNECTED  |  FT232R {selected_serial}  |  D2XX {baud}  |  waiting for van data'))
+                messages.put(('connection',True))
+                messages.put(('status', f'CONNECTED  |  {label}  |  waiting for van data'))
+                checked=time.monotonic()
                 while not stop.is_set():
+                    if settings.backend=='com' and time.monotonic()-checked>=2:
+                        if resolve_port(settings,available_ports()).device!=chosen.device:raise OSError('COM assignment changed; reopening selected adapter')
+                        checked=time.monotonic()
                     for event in reader.read_events():
                         if stop.is_set():
                             break
@@ -222,6 +242,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
                                 stop.set();return
                             settings=selected;logger=change['logger'];mqtt=change['mqtt']
                         for payload,received in accepted:
+                            delay=1
                             if stop.is_set():break
                             snapshot=decode_frame(payload,settings.decoder)
                             logger.submit(snapshot,received)
@@ -230,8 +251,10 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
                             messages.put(('frame',(timestamp,snapshot,received)))
         except Exception as exc:
             if not stop.is_set():
-                messages.put(('status', f'DISCONNECTED / retrying: {exc}'))
-                stop.wait(2)
+                messages.put(('connection',False))
+                messages.put(('status', f'DISCONNECTED / retrying in {delay}s: {exc}'))
+                stop.wait(delay)
+                delay=min(5,delay*2)
     messages.put(('stopped', None))
 
 
@@ -249,7 +272,7 @@ class VanDisplay:
         self.offline=offline or setup_only
         self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
-        self.root.title(self.settings.title+' - FT232R - '+__version__)
+        self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
         self.root.configure(bg=BACKGROUND)
         # Use the primary monitor's usable area, keeping the taskbar accessible.
         x, y, width, height = self.work_area()
@@ -291,7 +314,7 @@ class VanDisplay:
             button.bind('<Leave>',lambda event:self.hide_nav_hint())
             self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
         self.config_actions=tk.Frame(self.sidebar,bg='#202020')
-        self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\nFT232R · D2XX',bg='#202020',fg='#999999',
+        self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
         self.content=tk.Frame(root,bg='#202020');self.content.pack(side='left',fill='both',expand=True)
@@ -314,7 +337,7 @@ class VanDisplay:
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
         self.messages = queue.Queue()
-        self.status = 'Starting FT232R direct USB connection...'
+        self.status = 'Starting '+self.settings.connection_label+' connection...'
         self.recorded_history = None
         self.last_frame = None
         self.drp_average = ReferencePulseAverage()
@@ -322,6 +345,7 @@ class VanDisplay:
         self.frame_count = 0
         self.latest_o2_voltage = None
         self.latest_snapshot=None
+        self.link_connected=False
         self.closing = False
         self.restart_settings=None
         self.previous_log_errors=[]
@@ -363,7 +387,7 @@ class VanDisplay:
         try:
             if change.get('previous_log_error'):self.previous_log_errors.append(change['previous_log_error'])
             self.settings=change['settings']
-            self.root.title(self.settings.title+' - FT232R - '+__version__)
+            self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
             self.history.clear();self.recorded_history=None
             self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             self.last_frame=None;self.frame_count=0;self.latest_o2_voltage=None
@@ -438,7 +462,7 @@ class VanDisplay:
             status=self.status
             if self.recorded_history is not None:
                 status='RECORDED '+self.recorded_history.timestamp(self.recorded_history.rows[-1])+' | waiting for live data'
-            elif self.last_frame is not None:
+            elif self.last_frame is not None and self.link_connected:
                 age=time.monotonic()-self.last_frame
                 status=('LIVE' if age<=4 else 'NO FRESH DATA')+f' | last frame {age:.1f}s ago'
             draw(self.canvas,self.latest_snapshot,status)
@@ -626,10 +650,14 @@ class VanDisplay:
                 return
             if kind=='profile':
                 self.activate_profile(value)
+            elif kind=='connection':
+                self.link_connected=bool(value)
+                self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             elif kind=='recorded':
                 self.restore_recorded(value)
             elif kind=='status':self.status=value
             elif kind=='frame':
+                self.link_connected=True
                 timestamp,snapshot,received=value
                 if self.recorded_history is not None:
                     self.history.clear();self.drp_average=ReferencePulseAverage()
@@ -695,7 +723,7 @@ class VanDisplay:
         # No verified electronic erase operation on this van's 160-baud path.
         # Keep the actual ECM-reported bits visible; never clear them locally.
         self.show_text_page('Clear Faults','Clear Faults - manual ECM reset required',
-            'This FT232R / 160-baud connection has no supported electronic '
+            'This 160-baud ALDL connection has no supported electronic '
             'clear-code command. This button does not erase ECM memory.\n\n'
             '1992 GMC G2500 Vandura 5.7L TBI - manual reset procedure:\n'
             '1. Stop the engine and turn the ignition OFF.\n'
@@ -714,7 +742,7 @@ class VanDisplay:
     def close(self):
         if self.closing:return
         if getattr(self,'poll_timer',None):self.root.after_cancel(self.poll_timer)
-        self.closing=True;self.stop.set();self.status='Disconnecting FT232R...';self.paint()
+        self.closing=True;self.stop.set();self.status='Disconnecting adapter...';self.paint()
         if self.mqtt is not None: self.mqtt.request_close()
         self.await_close()
 
@@ -762,7 +790,7 @@ class VanDisplay:
         self.menu_button.configure(text='☰')
         for widget in (self.sidebar_title,self.sidebar_subtitle):
             widget.configure(text='' if collapsed else ('ALDLai' if widget is self.sidebar_title else 'Vehicle diagnostics'))
-        self.sidebar_version.configure(text='' if collapsed or self.active_page=='Focused' else __version__+'\nFT232R · D2XX')
+        self.sidebar_version.configure(text='' if collapsed or self.active_page=='Focused' else __version__+'\n'+self.settings.connection_label)
         for name,button in self.nav_buttons.items():
             self.nav_rows[name].pack_configure(padx=4 if collapsed else 8)
             button.configure(text=self.nav_icons[name] if collapsed else name,
@@ -799,7 +827,7 @@ class VanDisplay:
         if name=='Config':self.config_actions.pack(fill='x',padx=14,pady=18)
         self.footer.pack_forget()
         if name!='Focused':self.footer.pack(side='bottom',fill='x',before=self.view_host)
-        self.sidebar_version.configure(text='' if name=='Focused' or self.sidebar_collapsed else __version__+'\nFT232R · D2XX')
+        self.sidebar_version.configure(text='' if name=='Focused' or self.sidebar_collapsed else __version__+'\n'+self.settings.connection_label)
         self.root.after_idle(self.paint)
 
     def show_dashboard(self):self.show_page('Dashboard')
