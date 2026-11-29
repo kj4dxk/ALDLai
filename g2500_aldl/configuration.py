@@ -1,5 +1,5 @@
 """ALDLai's versioned TOML application and per-ECM vehicle configuration."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 try:
     import tomllib
@@ -40,6 +40,21 @@ def read_toml(path):
         return tomllib.load(stream)
 
 
+def profile_details(profile_path):
+    profile = read_toml(profile_path)
+    if profile.get('format_version') != 1:
+        raise ValueError('Unsupported ALDLai profile version')
+    decoder = profile['decoder']
+    if not decoder.get('implemented') or decoder['winaldl_profile'] not in ('16144288','1227747'):
+        raise ValueError('This vehicle profile requires a decoder not implemented by this core')
+    selected = DecoderConfig(decoder['tps_min_voltage'],decoder['tps_max_voltage'],decoder.get('data_standard','a179'))
+    if selected.profile != decoder['winaldl_profile']:
+        raise ValueError('Decoder standard does not match the selected ECM profile')
+    if decoder.get('frame_bytes',selected.frame_length) != selected.frame_length:
+        raise ValueError('Frame length does not match decoder standard')
+    return profile, selected
+
+
 @dataclass(frozen=True)
 class AppConfig:
     profile_path: Path
@@ -48,6 +63,7 @@ class AppConfig:
     decoder: DecoderConfig
     serial_number: str
     baudrate: int
+    auto_profile: bool = True
 
     @classmethod
     def load(cls, path=None):
@@ -58,17 +74,7 @@ class AppConfig:
         if data.get('format_version') != 1:
             raise ValueError('Unsupported ALDLai configuration version')
         profile_path = (path.parent / data['active_profile']).resolve()
-        profile = read_toml(profile_path)
-        if profile.get('format_version') != 1:
-            raise ValueError('Unsupported ALDLai profile version')
-        decoder = profile['decoder']
-        if not decoder.get('implemented') or decoder['winaldl_profile'] not in ('16144288','1227747'):
-            raise ValueError('This vehicle profile requires a decoder not implemented by this core')
-        selected = DecoderConfig(data_standard=decoder.get('data_standard','a179'))
-        if selected.profile != decoder['winaldl_profile']:
-            raise ValueError('Decoder standard does not match the selected ECM profile')
-        if decoder.get('frame_bytes',selected.frame_length) != selected.frame_length:
-            raise ValueError('Frame length does not match decoder standard')
+        profile,selected=profile_details(profile_path)
         transport = data['transport']
         if transport['backend'] != 'ft232r_d2xx':
             raise ValueError('Only FT232R D2XX is configured')
@@ -76,10 +82,17 @@ class AppConfig:
         baud = transport['baudrate']
         if not isinstance(serial, str) or not serial or type(baud) is not int or baud <= 0:
             raise ValueError('Invalid FT232R transport settings')
-        return cls(profile_path, profile['vehicle'], profile['ecu'],
-                   DecoderConfig(decoder['tps_min_voltage'], decoder['tps_max_voltage'],
-                                 decoder.get('data_standard','a179')),
-                   serial, baud)
+        auto=transport.get('auto_profile',True)
+        if type(auto) is not bool:raise ValueError('auto_profile must be true or false')
+        return cls(profile_path,profile['vehicle'],profile['ecu'],selected,serial,baud,auto)
+
+    def for_frame_length(self,length):
+        if length not in (20,23):raise ValueError('Only the two known frame lengths are supported')
+        if length==self.decoder.frame_length:return self
+        path=self.profile_path.with_name('1227747.toml' if length==20 else '16146299.toml')
+        profile,decoder=profile_details(path)
+        if decoder.frame_length!=length:raise ValueError('Detected length does not match vehicle profile')
+        return replace(self,profile_path=path,vehicle=profile['vehicle'],ecu=profile['ecu'],decoder=decoder)
 
     @property
     def title(self):

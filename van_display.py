@@ -2,7 +2,7 @@
 Run: python van_display.py (or pythonw van_display.py). Close window to stop.
 """
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta
 import queue
 import threading
 import time
@@ -12,6 +12,7 @@ from tkinter import messagebox
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame, __version__
 from g2500_aldl.ftdi import D2XXAPI, select_ftdi_device
+from g2500_aldl.transport import KnownProfileDetector
 from g2500_aldl.logging_io import WinALDLLogger, documents_directory
 from g2500_aldl.history import newest_history
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
@@ -172,20 +173,46 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
         try:
             messages.put(('status', f'Connecting FT232R {serial} / D2XX / {baud} baud'))
             selected_serial=select_ftdi_device(D2XXAPI().list_devices()).serial_number if serial=='auto' else serial
-            with D2XXReader(D2XXConfig(selected_serial,baudrate=baud,frame_length=settings.decoder.frame_length)) as reader:
+            with D2XXReader(D2XXConfig(selected_serial,baudrate=baud,frame_length=None if settings.auto_profile else settings.decoder.frame_length)) as reader:
+                detector=KnownProfileDetector()
                 messages.put(('status', f'CONNECTED  |  FT232R {selected_serial}  |  D2XX {baud}  |  waiting for van data'))
                 while not stop.is_set():
                     for event in reader.read_events():
                         if stop.is_set():
                             break
-                        if event.valid:
-                            snapshot = decode_frame(event.payload,settings.decoder)
-                            received=time.monotonic()
-                            logger.submit(snapshot,received)
-                            if mqtt is not None: mqtt.submit(snapshot,received)
-                            messages.put(('frame', (datetime.now().strftime('%H:%M:%S'), snapshot, received)))
+                        received=time.monotonic()
+                        if settings.auto_profile:
+                            accepted=detector.feed(event,received)
+                            if not accepted:
+                                messages.put(('status','Detecting known profile: waiting for 3 matching 20/23-byte frames' if event.valid else f'Waiting for sync: {event.error}'))
+                                continue
                         else:
+                            accepted=[(event.payload,received)] if event.valid else []
+                        if not accepted:
                             messages.put(('status', f'Waiting for sync: {event.error}'))
+                            continue
+                        selected=settings.for_frame_length(len(accepted[0][0])) if settings.auto_profile else settings
+                        if selected.decoder!=settings.decoder:
+                            logger.request_close()
+                            if mqtt is not None:mqtt.request_close()
+                            while not logger.done.is_set() or (mqtt is not None and not mqtt.done.is_set()):
+                                if stop.wait(.05):return
+                            change={'settings':selected,'ready':threading.Event(),'received':accepted[0][1],
+                                    'previous_log_error':logger.status()['error']}
+                            messages.put(('profile',change))
+                            while not change['ready'].wait(.05):
+                                if stop.is_set():return
+                            if 'error' in change:
+                                messages.put(('status','Profile setup failed: '+change['error']))
+                                stop.set();return
+                            settings=selected;logger=change['logger'];mqtt=change['mqtt']
+                        for payload,received in accepted:
+                            if stop.is_set():break
+                            snapshot=decode_frame(payload,settings.decoder)
+                            logger.submit(snapshot,received)
+                            if mqtt is not None:mqtt.submit(snapshot,received)
+                            timestamp=(datetime.now()-timedelta(seconds=max(0,time.monotonic()-received))).strftime('%H:%M:%S')
+                            messages.put(('frame',(timestamp,snapshot,received)))
         except Exception as exc:
             if not stop.is_set():
                 messages.put(('status', f'DISCONNECTED / retrying: {exc}'))
@@ -196,6 +223,8 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
 class VanDisplay:
     def __init__(self, root, settings=None, offline=False, log_directory=None):
         self.root = root
+        self.offline=offline
+        self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
         self.root.title(self.settings.title+' - FT232R - '+__version__)
         self.root.configure(bg=BACKGROUND)
@@ -237,18 +266,9 @@ class VanDisplay:
         self.frame_count = 0
         self.latest_o2_voltage = None
         self.closing = False
+        self.previous_log_errors=[]
         self.logger=WinALDLLogger(directory=log_directory,decoder_config=self.settings.decoder)
-        self.mqtt=None
-        self.mqtt_error=''
-        if not offline:
-            from g2500_aldl.configuration import read_toml, default_config_path
-            try:
-                if 'mqtt' in read_toml(default_config_path()):
-                    self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
-                else:self.mqtt_error='MQTT disabled'
-            except (ImportError, ValueError, OSError):
-                self.mqtt_error='MQTT unavailable: check Documents/ALDLai/config.toml'
-        else:self.mqtt_error='Offline package verification'
+        self.start_mqtt()
         def restore_history():
             try:
                 saved=newest_history(log_directory or documents_directory()/'WinALDL',self.settings.decoder)
@@ -261,6 +281,36 @@ class VanDisplay:
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
         self.root.after(100,self.poll)
+
+    def start_mqtt(self):
+        self.mqtt=None
+        self.mqtt_error=''
+        if not self.offline:
+            from g2500_aldl.configuration import read_toml, default_config_path
+            try:
+                if 'mqtt' in read_toml(default_config_path()):
+                    self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
+                else:self.mqtt_error='MQTT disabled'
+            except (ImportError, ValueError, OSError):
+                self.mqtt_error='MQTT unavailable: check Documents/ALDLai/config.toml'
+        else:self.mqtt_error='Offline package verification'
+
+    def activate_profile(self,change):
+        try:
+            if change.get('previous_log_error'):self.previous_log_errors.append(change['previous_log_error'])
+            self.settings=change['settings']
+            self.root.title(self.settings.title+' - FT232R - '+__version__)
+            self.history.clear();self.recorded_history=None
+            self.frame_times.clear();self.drp_average=ReferencePulseAverage()
+            self.last_frame=None;self.frame_count=0;self.latest_o2_voltage=None
+            self.logger=WinALDLLogger(directory=self.log_directory,decoder_config=self.settings.decoder,
+                                     started=change['received'])
+            self.start_mqtt()
+            change.update(logger=self.logger,mqtt=self.mqtt)
+        except Exception as exc:
+            change['error']=str(exc)
+        finally:
+            change['ready'].set()
 
     def work_area(self):
         try:
@@ -441,6 +491,7 @@ class VanDisplay:
         c.create_line(0,end,w,end,fill=GRID)
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
+        if self.previous_log_errors:log_text+='  |  EARLIER LOG: '+self.previous_log_errors[-1]
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
                               font=('Consolas',-max(8,size-2)))
@@ -468,7 +519,9 @@ class VanDisplay:
             if kind=='close':
                 self.close()
                 return
-            if kind=='recorded':
+            if kind=='profile':
+                self.activate_profile(value)
+            elif kind=='recorded':
                 self.restore_recorded(value)
             elif kind=='status':self.status=value
             elif kind=='frame':
@@ -485,13 +538,14 @@ class VanDisplay:
                     self.frame_times.clear()
                 self.frame_times.append(received)
                 self.last_frame=received;self.frame_count+=1
-                self.status=f'LIVE  |  D2XX {self.settings.baudrate}  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
+                self.status=f'LIVE  |  {"AUTO " if self.settings.auto_profile else ""}{self.settings.decoder.data_standard.upper()} / {len(snapshot.raw)} bytes  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
 
     def restore_recorded(self,saved):
         # A slow disk read must never replace live data already received.
         if saved is None or self.last_frame is not None:return
+        if hasattr(self,'settings') and saved.rows[-1].snapshot.profile!=self.settings.decoder.profile:return
         self.recorded_history=saved
         self.history.clear()
         average=ReferencePulseAverage()

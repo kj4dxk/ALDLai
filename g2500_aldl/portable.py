@@ -40,6 +40,21 @@ def smoke_test(output):
             received=time.monotonic()
             ui.logger.submit(snapshot,received)
             ui.messages.put(('frame',('12:00:00',snapshot,received)))
+            loggers=[ui.logger]
+            def switch(length):
+                import threading
+                assert ui.logger.close()
+                change={'settings':ui.settings.for_frame_length(length),
+                        'ready':threading.Event(),'received':time.monotonic()}
+                ui.activate_profile(change)
+                assert change['ready'].is_set() and 'error' not in change
+                loggers.append(ui.logger)
+                sample=decode_frame(raw[:length],ui.settings.decoder)
+                now=time.monotonic()
+                ui.logger.submit(sample,now)
+                ui.messages.put(('frame',('12:00:01',sample,now)))
+            root.after(500,lambda:switch(20))
+            root.after(1000,lambda:switch(23))
             def finish():
                 report['gui_visible']=bool(root.winfo_ismapped())
                 report['frames_displayed']=ui.frame_count
@@ -47,12 +62,13 @@ def smoke_test(output):
             root.after(1500,finish)
             root.mainloop()
             assert report['gui_visible'] and report['frames_displayed']==1
-            log=Path(ui.logger.status()['path'])
-            rows=list(read_winaldl_log(log))
-            assert len(rows)==1 and rows[0].snapshot.rpm==750
+            rows=[list(read_winaldl_log(logger.status()['path'])) for logger in loggers]
+            assert [len(group) for group in rows]==[1,1,1]
+            assert [len(group[0].snapshot.raw) for group in rows]==[23,20,23]
+            assert all(group[0].snapshot.rpm==750 for group in rows)
             assert ui.logger.done.is_set()
             report.update(version=__version__,first_run_config=True,mqtt_bundled=True,
-                          log_round_trip=True,graceful_close=True)
+                          log_round_trip=True,graceful_close=True,profile_switches=2)
             try:
                 devices=D2XXAPI().list_devices()
                 report['driver_available']=True

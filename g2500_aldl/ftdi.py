@@ -116,14 +116,14 @@ class D2XXConfig:
     timeout_ms: int = 250
     dtr: bool = True
     rts: bool = True
-    frame_length: int = 23
+    frame_length: int | None = 23
 
     def __post_init__(self):
         if not isinstance(self.serial_number,str) or not self.serial_number or '\0' in self.serial_number:
             raise ValueError('An explicit FTDI USB serial number is required')
         try:self.serial_number.encode('ascii')
         except UnicodeEncodeError as exc:raise ValueError('FTDI serial number must be ASCII') from exc
-        if self.frame_length not in (20,23):raise ValueError('Frame length must be 20 or 23')
+        if self.frame_length not in (20,23,None):raise ValueError('Frame length must be 20, 23, or None')
         if type(self.baudrate) is not int or self.baudrate not in (2400,4800):
             raise ValueError('Use WinALDL sampling at 2400 or 4800 baud; ALDL is not 160-baud UART')
         if type(self.timeout_ms) is not int or not 1<=self.timeout_ms<=1000:

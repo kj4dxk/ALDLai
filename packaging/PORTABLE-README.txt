@@ -14,9 +14,13 @@ First run creates Documents/ALDLai/config.toml and vehicle profiles if absent.
 It selects the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 profile and automatically
 uses the one available FT232R. Multiple cables require an explicit USB serial
 in config.toml. Existing settings and profiles are never overwritten.
-For the provisional 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile, select
-profiles/1227747.toml after confirming the installed ECM/PROM and stream.
-Vehicle identity cannot be reliably auto-detected from frame length alone.
+The dashboard automatically selects between the known 23-byte A179 G2500 and
+20-byte A058 C1500 profiles after three consecutive frames of matching length
+and PROM ID. Profile changes start separate logs and matching MQTT topics.
+This assumes only these two applications; it does not identify the physical ECU.
+Confirm the installed ECM/PROM and stream. Set [transport] auto_profile = false
+to keep the saved active_profile fixed. The saved profile also controls the
+recorded-data view at startup and is never changed automatically.
 
 MQTT is optional and disabled in fresh configurations. To enable it, add your
 own [mqtt] section to config.toml. No account credentials are embedded.

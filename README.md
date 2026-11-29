@@ -1,7 +1,7 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2217**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
@@ -51,7 +51,7 @@ The EXE creates an `ALDLai` folder there automatically. For manual setup, copy:
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
 USB serial (or keep `"auto"` for one FT232R); retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
-Set `active_profile` to `profiles/1227747.toml` for a confirmed 1991 GMC C1500 2WD 5.7L TBI / 700R4 with ECM 1227747/$42,
+Set `active_profile` to choose the startup/recorded-data profile: `profiles/1227747.toml` for a confirmed 1991 GMC C1500 2WD 5.7L TBI / 700R4 with ECM 1227747/$42,
 or `profiles/16146299.toml` for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The C1500's profile uses `data_standard = "a058"`
 and `frame_bytes = 20`. Keep the installed ECM/PROM verification fields truthful.
 
@@ -107,6 +107,31 @@ python -m g2500_aldl ftdi-capture --serial FTVMY5QN --seconds 60 --uart drive.ua
 Windows and its FTDI D2XX driver are required for direct USB. Python 3.10+ is needed only for source use. No COM-port name or pySerial is required for the FT232R path.
 
 See [README.txt](README.txt) for detailed operation and [the tab legend](docs/WinALDL-Legend.txt) for sample names and acronyms. Extraction evidence is in `research/`.
+
+## Automatic selection between the two known profiles
+
+The dashboard defaults to `[transport] auto_profile = true` (also when the key is
+absent). Three consecutive complete frames with the same length and PROM ID select:
+
+| Frame length | Known profile | Decoder |
+| --- | --- | --- |
+| 20 bytes | 1991 GMC C1500 2WD 5.7L TBI / 700R4, expected 1227747 | A058 |
+| 23 bytes | 1992 GMC G2500 Vandura 5.7L TBI / 700R4, expected 16146299 | A179 |
+
+Confirmation frames retain their original reception times and are logged after
+selection. Malformed frames, changing candidates, and reception gaps reset
+confirmation. A single different-length frame cannot change profiles. Other
+lengths are rejected. Detection resets on USB reconnect.
+
+A confirmed change closes the previous log and MQTT publisher, starts a new log
+with matching decoder metadata, changes MQTT discovery/device topics, clears old
+history, and updates the dashboard's labels and specification. The saved startup
+profile and both profiles' calibrations are preserved. Earlier log errors remain
+visible. Set `auto_profile = false` to keep the selected profile fixed.
+
+This deliberately assumes only these two known applications. Frame length and
+PROM ID do not uniquely identify an ECM service number or exclude other GM stream
+layouts. This feature is profile selection, not verification of an installed ECU.
 
 ## Decoder selection and reuse
 

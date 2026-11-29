@@ -46,12 +46,13 @@ class WinALDLLogger:
     Close drains/retries, then attempts a local TEMP recovery file if necessary.
     At most max_pending frames are retained; overflow is explicitly counted.
     """
-    def __init__(self,directory=None,retry_seconds=2,max_pending=10000,decoder_config=None):
+    def __init__(self,directory=None,retry_seconds=2,max_pending=10000,decoder_config=None,started=None):
         self.decoder_config=decoder_config
         self.directory=Path(directory) if directory else documents_directory()/'WinALDL'
         self.retry_seconds=retry_seconds
         self.max_pending=max_pending
-        self.started=time.monotonic();self.timestamp=datetime.now()
+        self.started=time.monotonic() if started is None else started
+        self.timestamp=datetime.now()-timedelta(seconds=max(0,time.monotonic()-self.started))
         self._lock=threading.Lock();self._wake=threading.Event();self.done=threading.Event()
         self._pending=deque();self._closing=False;self._deadline=None
         self._file=None;self.path=None;self.error='';self.written=0;self.dropped=0

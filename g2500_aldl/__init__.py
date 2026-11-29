@@ -4,7 +4,7 @@ from .decoder import (DecoderConfig, Flag, Snapshot, TroubleCode, decode_frame,
                       FRAME_LENGTH, VEHICLE_VIN)
 from importlib.resources import files as _resource_files
 __version__ = _resource_files(__package__).joinpath('version.txt').read_text(encoding='utf-8').strip()
-from .transport import UARTFrameDecoder, FrameEvent
+from .transport import UARTFrameDecoder, FrameEvent, KnownProfileDetector
 from .serial_io import SerialConfig, SerialReader
 from .logs import LogRow, LogValidation, read_winaldl_log, validate_winaldl_log
 

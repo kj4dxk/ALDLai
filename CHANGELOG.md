@@ -1,5 +1,19 @@
 # Release notes
 
+## 2026.11.28.2225
+
+- Automatically select between the known 20-byte A058 C1500 and 23-byte A179 G2500 profiles.
+- Require three consecutive complete frames of matching length and PROM ID; preserve confirmation samples and original receipt times.
+- Reset confirmation after malformed frames, reception gaps, or USB reconnects.
+- Switch dashboard labels, history, specification, log metadata and MQTT topics together; close previous outputs first.
+- Keep the saved startup profile unchanged. Set transport auto_profile=false to use fixed-profile operation.
+- This assumes the two known applications and does not uniquely identify an ECM service number.
+
+Validation: 70 tests run; 65 passed, 5 private-capture tests skipped. Tests cover noise,
+PROM changes, gaps, mixed lengths, confirmation-frame retention, separate log replay,
+and MQTT handover in both directions. GUI smoke test switches 23/20/23 with separate logs.
+No live FT232R was connected for this release test.
+
 ## 2026.11.28.2217
 
 - Add a self-contained Windows x64 EXE with Python, Tk, MQTT support, profiles, and specifications included.
