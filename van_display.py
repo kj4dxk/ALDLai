@@ -145,6 +145,11 @@ class VanDisplay:
         self.root.geometry(f'{width//2}x{height-32}+{x+width//2}+{y}')
         self.fonts = {}
         self.root.after(100, self.place_window)
+        # Give the footer its own measured layout space instead of painting it
+        # against the canvas edge, where DPI/font descenders can be clipped.
+        self.footer=tk.Label(root,bg=BACKGROUND,fg=GREEN,anchor='w',justify='left',
+                             font=('Consolas',-14),padx=8,pady=6)
+        self.footer.pack(side='bottom',fill='x')
         self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.clear_button=tk.Button(root,text='Clear Faults',command=self.clear_faults,
@@ -208,7 +213,7 @@ class VanDisplay:
         if w<100 or h<100:return
         c.delete('all')
         rows=self.rows()
-        top,bottom=77,25
+        top,bottom=77,12
         dtc = self.history[0][2][-1] if self.history else 'Waiting for data'
         # Reserve enough height for every fault description, including a full bitmap.
         dtc_units = max(2, (len(dtc)+59)//60)
@@ -300,7 +305,8 @@ class VanDisplay:
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
-        self.text(8,h-12,log_text,w-16,('Consolas',-max(8,size-2)))
+        self.footer.configure(text=log_text,wraplength=max(100,w-16),
+                              font=('Consolas',-max(8,size-2)))
 
     def text(self,x,y,text,width,font,color=GREEN):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)
