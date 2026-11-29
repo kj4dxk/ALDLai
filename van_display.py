@@ -155,6 +155,7 @@ class VanDisplay:
         self.messages = queue.Queue()
         self.status = 'Starting FT232R direct USB connection...'
         self.last_frame = None
+        self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
         self.frame_count = 0
         self.closing = False
         self.logger=WinALDLLogger()
@@ -215,6 +216,12 @@ class VanDisplay:
         if self.last_frame is not None:
             elapsed=time.monotonic()-self.last_frame
             age=f'  |  last frame {elapsed:.1f}s ago'
+            if len(self.frame_times)>1:
+                span=self.frame_times[-1]-self.frame_times[0]
+                hz=(len(self.frame_times)-1)/span if span>0 else 0.0
+                age+=f'  |  {hz:.2f} Hz'
+            else:
+                age+='  |  -- Hz'
             if elapsed>4:status='NO FRESH DATA - showing last received values'
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
         c.create_text(10,61,text='Newest at left; older readings march to the right.  Close window to disconnect.',anchor='w',fill=GREEN,font=('Consolas',-max(8,size-2)))
@@ -305,6 +312,10 @@ class VanDisplay:
             elif kind=='frame':
                 timestamp,snapshot,received=value
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True)))
+                # Do not average across a disconnected/stale reception gap.
+                if self.last_frame is not None and received-self.last_frame>4:
+                    self.frame_times.clear()
+                self.frame_times.append(received)
                 self.last_frame=received;self.frame_count+=1
                 self.status=f'LIVE  |  D2XX 4800  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
