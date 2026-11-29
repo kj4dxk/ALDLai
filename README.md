@@ -1,17 +1,17 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2053**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2143**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
-**Vehicle support:** the working decoder is A179 for Paul's 1992 GMC G2500
-5.7L TBI application. Michael's 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile
-is a placeholder: expected ECM 1227747 / mask $42 is unverified, and its decoder
-is not implemented. Selecting that profile intentionally stops with an error.
-Michael can prepare his computer and identify his cable now; decoded dashboard
-use on his truck must wait for confirmation of its ECM/PROM and decoder support.
-Do not enable his profile by changing `implemented` or selecting Paul's profile.
+**Vehicle support:** A179 for Paul's 1992 GMC G2500 5.7L TBI and
+A058 / ECM 1227747 / mask $42 for Michael's expected application. Michael's
+1991 GMC C1500 2WD 5.7L TBI / 700R4 profile now has an implemented 20-byte
+decoder, checked against published stream definitions and WinALDL's original
+1227747 numeric decoder. His installed ECM/PROM and actual stream still need
+confirmation; implementation and simulated tests do not establish vehicle fit.
+Paul's 23-byte profile remains the default.
 
 ### 1. Install and download
 
@@ -47,8 +47,9 @@ Create an `ALDLai` folder inside it, then copy:
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
 USB serial; retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
-Set `active_profile` only to a supported, verified vehicle profile.
-The shipped working example is `profiles/16146299.toml` for Paul's van.
+Set `active_profile` to `profiles/1227747.toml` for Michael's confirmed 1227747/$42 application,
+or `profiles/16146299.toml` for Paul's van. Michael's profile uses `data_standard = "a058"`
+and `frame_bytes = 20`. Keep the installed ECM/PROM verification fields truthful.
 
 Home Assistant is optional. To use it, put your own broker address and credentials
 in the `[mqtt]` section. To run without MQTT, remove the entire `[mqtt]` section;
@@ -72,11 +73,11 @@ with its matching `_LOG.txt` recording. Close the window normally to flush the l
 and release the cable. The Clear Faults button displays manual instructions;
 it does not electronically clear the ECM.
 
-### Michael's next step
+### Michael's vehicle verification
 
 Confirm the installed ECM service number and PROM/calibration identification,
 and identify the cable's chip and USB serial. Share those details with Paul before
-attempting decoded use on the C1500. Its placeholder is
+confirming decoded use on the C1500. Its implemented profile is
 [`config/profiles/1227747.toml`](config/profiles/1227747.toml).
 
 ## Releases
@@ -98,6 +99,16 @@ python -m g2500_aldl ftdi-capture --serial FTVMY5QN --seconds 60 --uart drive.ua
 Windows, Python 3.10+, and the installed FTDI D2XX driver are required for direct USB. No COM-port name or pySerial is required for the FT232R path.
 
 See [README.txt](README.txt) for detailed operation and [the tab legend](docs/WinALDL-Legend.txt) for sample names and acronyms. Extraction evidence is in `research/`.
+
+## Decoder selection and reuse
+
+Both profiles call the same `decode_frame`, snapshot, coolant interpolation,
+flag/DTC, UART framing, logging, and MQTT functions. Definitions select the
+frame length, conversions, and labels. Use `DecoderConfig(data_standard="a058")`
+for published A058 decoding; `winaldl1227747` is a separate legacy compatibility
+mode. CLI decode, log, replay-uart and ftdi-capture accept `--standard a058`.
+Michael uses `aldlai/c1500` MQTT topics and a separate discovered device; Paul
+retains `aldlai/g2500` unchanged.
 
 ## Source and test data
 
@@ -184,10 +195,11 @@ Its contents remain untouched as a legacy copy. Credentials stay local.
 `config/config.example.toml` is a placeholder-only source template. The two
 profiles in `config/profiles/` are also installed under Documents/ALDLai/profiles.
 `16146299.toml` is Paul's active 1992 G2500 profile (WinALDL decoder 16144288).
-`1227747.toml` records Michael's 1991 GMC C1500 2WD 5.7L TBI and reported
+`1227747.toml` records Michael's 1991 GMC C1500 2WD 5.7L TBI and
 transmission 700R4 (confirmed by Paul, matching his van). Michael's ECM is provisional pending label/PROM confirmation;
-his profile is inactive, with decoder implementation explicitly disabled.
-Selecting it fails clearly rather than silently applying Paul's data layout.
+his profile remains inactive on Paul's PC. Selecting it uses the shared decoder with
+the 20-byte A058 definition and hides the three values absent from that stream.
+See [the 1227747 source audit](docs/1227747-Audit.md) for published/WinALDL disagreements.
 See `docs/Vehicles.txt`. Python 3.11 uses standard-library tomllib; Python 3.10
 uses the conditional tomli dependency. Restart the app to apply config edits.
 

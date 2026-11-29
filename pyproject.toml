@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "g2500-aldl-core"
 dynamic = ["version"]
-description = "WinALDL 16144288 payload decoder for a 1992 GMC G2500 5.7L TBI"
+description = "A179 and A058 ALDL decoder with FT232R dashboard for GM TBI vehicles"
 requires-python = ">=3.10"
 dependencies = ["tomli>=2; python_version < '3.11'"]
 

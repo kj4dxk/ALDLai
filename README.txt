@@ -1,4 +1,4 @@
-G2500 ALDL Python library 2026.11.28.2053 - FT232R direct USB
+G2500 / C1500 ALDL Python library 2026.11.28.2143 - FT232R direct USB
 ================================================
 
 This release focuses ONLY on FT232R access through FTDI's D2XX API.

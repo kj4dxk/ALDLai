@@ -17,9 +17,12 @@ class UARTFrameDecoder:
     Frames are emitted at the NEXT sync delimiter, never on read timeouts.
     State survives arbitrary read/chunk boundaries. No checksum exists here.
     """
-    def __init__(self, max_frame_bytes: int = 1024):
+    def __init__(self, max_frame_bytes: int = 1024, frame_length: int = FRAME_LENGTH):
         if type(max_frame_bytes) is not int or max_frame_bytes < FRAME_LENGTH:
             raise ValueError('max_frame_bytes must be an integer >=23')
+        if type(frame_length) is not int or frame_length not in (20,23) or frame_length>max_frame_bytes:
+            raise ValueError('frame_length must be 20 or 23 and fit the buffer')
+        self.frame_length = frame_length
         self.max_frame_bytes = max_frame_bytes
         self.reset()
 
@@ -49,8 +52,8 @@ class UARTFrameDecoder:
                 self._ones = 0
             if self._state == 1:
                 if self._length:
-                    valid = self._length == FRAME_LENGTH
-                    error = None if valid else f'Expected 23 bytes, received {self._length}'
+                    valid = self._length == self.frame_length
+                    error = None if valid else f'Expected {self.frame_length} bytes, received {self._length}'
                     if self._length > self.max_frame_bytes:
                         error = f'Frame exceeds buffer limit ({self._length} bytes)'
                     events.append(FrameEvent(bytes(self._pending), self._length, valid, error))

@@ -1,4 +1,4 @@
-"""Decode the 23-byte WinALDL 16144288 profile for the 1992 L05 G van.
+"""Shared decoding for A179/16144288 (23 bytes) and A058/1227747 (20 bytes).
 
 Input is an already framed and bit-decoded ALDL payload, NOT USB/UART bytes.
 DecoderConfig(data_standard="a179") selects the published A179 conversions.
@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 from struct import pack, unpack
 from ._tables import CONSTANTS as C, FIELDS
-from .a179 import FLAG_LABELS, DTC_LABELS, coolant_c as a179_coolant
+from .a179 import FLAG_LABELS, DTC_LABELS, COOLANT_TABLE
+from . import a058
 
 PROFILE = '16144288'
 EXPECTED_ECM = '16146299'
@@ -28,8 +29,20 @@ class DecoderConfig:
     tps_max_voltage: float = 4.60
     data_standard: str = 'winaldl'
 
+    @property
+    def frame_length(self):
+        return 20 if self.data_standard in ('a058','winaldl1227747') else 23
+
+    @property
+    def profile(self):
+        return '1227747' if self.frame_length==20 else PROFILE
+
+    @property
+    def definitions(self):
+        return stream_definitions(self.data_standard)
+
     def __post_init__(self):
-        if self.data_standard not in ('winaldl','a179'):
+        if self.data_standard not in ('winaldl','a179','a058','winaldl1227747'):
             raise ValueError('Unknown decoding standard')
         lo, hi = self.tps_min_voltage, self.tps_max_voltage
         if not all(isinstance(v, (int, float)) and isfinite(v) for v in (lo, hi)):
@@ -69,10 +82,19 @@ class Snapshot:
     tps_percent: float
     oxygen_voltage: float
     battery_voltage: float
-    switch_voltage: float
-    idle_rpm: float
-    scaled_tps_percent: float
+    switch_voltage: float | None
+    idle_rpm: float | None
+    scaled_tps_percent: float | None
     closed_loop: bool
+    data_standard: str = 'winaldl'
+
+    @property
+    def profile(self):
+        return DecoderConfig(data_standard=self.data_standard).profile
+
+    @property
+    def definitions(self):
+        return stream_definitions(self.data_standard)
 
     @property
     def raw_fields(self) -> dict[str, int]:
@@ -104,7 +126,7 @@ class Snapshot:
 
     @property
     def flags(self) -> tuple[Flag, ...]:
-        labels=FLAG_LABELS
+        labels=self.definitions[0]
         return tuple(Flag(name, bit, label, bool(self.raw[FIELDS.index(name)] & (1 << bit)))
                      for name, group in labels.items() for bit, label in enumerate(group))
 
@@ -112,7 +134,7 @@ class Snapshot:
     def trouble_codes(self) -> tuple[TroubleCode, ...]:
         """Set diagnostic bits, including reserved bits explicitly marked as such."""
         result = []
-        for name, group in DTC_LABELS.items():
+        for name, group in self.definitions[1].items():
             for bit, label in enumerate(group):
                 if self.raw[FIELDS.index(name)] & (1 << bit):
                     code, description = label.split(None, 1)
@@ -123,7 +145,7 @@ class Snapshot:
     def to_dict(self) -> dict:
         result = asdict(self)
         result.pop('raw')
-        result['profile'] = PROFILE
+        result['profile'] = self.profile
         result['raw_hex'] = self.raw.hex()
         result['raw_fields'] = self.raw_fields
         for name in ('speed_mph', 'iac_steps', 'integrator', 'block_learn',
@@ -132,6 +154,21 @@ class Snapshot:
         result['flags'] = [asdict(f) for f in self.flags]
         result['trouble_codes'] = [asdict(t) for t in self.trouble_codes]
         return result
+
+
+def stream_definitions(standard):
+    if standard=='a058':return a058.FLAG_LABELS,a058.DTC_LABELS
+    if standard=='winaldl1227747':return a058.LEGACY_FLAGS,a058.LEGACY_DTCS
+    return FLAG_LABELS,DTC_LABELS
+
+
+def interpolate_coolant(count, table):
+    """Shared linear interpolation, clamped at published table endpoints."""
+    if count<=table[0][0]:return table[0][1]
+    if count>=table[-1][0]:return table[-1][1]
+    for (a,ta),(b,tb) in zip(table,table[1:]):
+        if a<=count<=b:return ta+(tb-ta)*(count-a)/(b-a)
+    raise ValueError('Invalid coolant table')
 
 
 def coolant_temperature(raw: int) -> float:
@@ -145,7 +182,7 @@ def coolant_temperature(raw: int) -> float:
 
 def decode_frame(payload: bytes | bytearray | memoryview,
                  config: DecoderConfig | None = None) -> Snapshot:
-    """Decode exactly 23 logical bytes; reject truncated or concatenated frames.
+    """Decode the selected profile length; reject truncated or concatenated frames.
 
     No header/checksum bytes are added or removed. Length checking cannot detect
     shifted or corrupt frames; transport framing must be established by the caller.
@@ -153,14 +190,15 @@ def decode_frame(payload: bytes | bytearray | memoryview,
     if not isinstance(payload, (bytes, bytearray, memoryview)):
         raise TypeError('payload must be bytes, bytearray, or memoryview')
     raw = bytes(payload)
-    if len(raw) != FRAME_LENGTH:
-        raise ValueError(f'Expected {FRAME_LENGTH} decoded bytes, got {len(raw)}')
     if config is None:
         config = DecoderConfig()
     if not isinstance(config, DecoderConfig):
         raise TypeError('config must be DecoderConfig')
+    if len(raw) != config.frame_length:
+        raise ValueError(f'Expected {config.frame_length} decoded bytes, got {len(raw)}')
     a179=config.data_standard=='a179'
-    temp = _f32(a179_coolant(raw[4])) if a179 else coolant_temperature(raw[4])
+    a58=config.data_standard=='a058'
+    temp = _f32(interpolate_coolant(raw[4], a058.COOLANT_TABLE if a58 else COOLANT_TABLE)) if a179 or a58 else coolant_temperature(raw[4])
     tps = _f32(raw[8] * (5/255 if a179 else C['0x449ae0']))
     lo, hi = _f32(config.tps_min_voltage), _f32(config.tps_max_voltage)
     # WinALDL intentionally permits negative or >100% results; do not clamp.
@@ -173,9 +211,9 @@ def decode_frame(payload: bytes | bytearray | memoryview,
         map_kpa=_f32((raw[6] + C['0x449adc']) * C['0x449ad8']),
         rpm=raw[7] * 25, tps_voltage=tps,
         tps_percent=_f32((tps - lo) * C['0x449c40'] / (hi - lo)),
-        oxygen_voltage=_f32(raw[10]/226) if a179 else _f32(raw[10] * C['0x449ad4']),
+        oxygen_voltage=_f32(raw[10]/226) if a179 else _f32(raw[10]*0.00434) if a58 else _f32(raw[10] * C['0x449ad4']),
         battery_voltage=_f32(raw[15] * C['0x449af4']),
-        switch_voltage=_f32(raw[20] * C['0x449af4']),
-        idle_rpm=_f32(raw[21] * C['0x449b2c']),
-        scaled_tps_percent=_f32(raw[22]/2.55) if a179 else _f32(raw[22] * C['0x449b28']),
-        closed_loop=bool(raw[14] & 0x80))
+        switch_voltage=_f32(raw[20] * C['0x449af4']) if len(raw)>20 else None,
+        idle_rpm=_f32(raw[21] * C['0x449b2c']) if len(raw)>21 else None,
+        scaled_tps_percent=(_f32(raw[22]/2.55) if a179 else _f32(raw[22] * C['0x449b28'])) if len(raw)>22 else None,
+        closed_loop=bool(raw[14] & 0x80), data_standard=config.data_standard)

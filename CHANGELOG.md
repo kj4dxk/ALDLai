@@ -1,5 +1,17 @@
 # Release notes
 
+## 2026.11.28.2143
+
+- Implement A058 / 1227747 20-byte decoding for Michael's provisional C1500 profile.
+- Reuse the existing conversion, snapshot, framing, logging, display and MQTT paths.
+- Preserve an explicit WinALDL 1227747 compatibility mode and document conflicts with published A058.
+- Hide unavailable sensors, keep metadata with logs, and separate C1500 MQTT discovery and close topics.
+- Keep Paul's active A179 configuration unchanged.
+
+Validation: 58 tests run; 53 passed, 5 private-capture tests skipped. Numeric compatibility
+checked against 1,895 frames emulated through WinALDL's original 1227747 x86 decoder.
+No capture from Michael's truck is available yet. Source-only release.
+
 ## 2026.11.28.2053
 
 First public source release with APRSIS64 / APRSERJ64 date-based versioning.

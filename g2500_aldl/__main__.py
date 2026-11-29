@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 import time
-from . import decode_frame
+from . import decode_frame, DecoderConfig
 from .logs import read_winaldl_log, validate_winaldl_log
 from .serial_io import SerialConfig, SerialReader
 from .transport import UARTFrameDecoder
@@ -35,24 +35,27 @@ def main(argv=None):
     p.add_argument('--seconds',type=float,default=60)
     p.add_argument('--uart',required=True)
     p.add_argument('--jsonl',required=True)
+    for command in ('decode','log','replay-uart','ftdi-capture'):
+        sub.choices[command].add_argument('--standard',choices=['winaldl','a179','a058','winaldl1227747'],default=None)
     a=parser.parse_args(args)
+    cfg=DecoderConfig(data_standard=getattr(a,'standard',None) or 'winaldl')
     try:
         if a.command=='decode':
-            print(json.dumps(decode_frame(bytes.fromhex(a.hex_payload)).to_dict(),indent=2))
+            print(json.dumps(decode_frame(bytes.fromhex(a.hex_payload),cfg).to_dict(),indent=2))
         elif a.command=='log':
-            report=validate_winaldl_log(a.path)
+            report=validate_winaldl_log(a.path,cfg if a.standard else None)
             if a.jsonl:
                 with Path(a.jsonl).open('x',encoding='utf-8') as out:
-                    for row in read_winaldl_log(a.path):
+                    for row in read_winaldl_log(a.path,cfg if a.standard else None):
                         out.write(json.dumps({'time_seconds':row.time_seconds,**row.snapshot.to_dict()})+'\n')
             print(json.dumps(asdict(report),indent=2))
             return 0 if report.compatible_units else 1
         elif a.command=='replay-uart':
-            d=UARTFrameDecoder()
+            d=UARTFrameDecoder(frame_length=cfg.frame_length)
             with Path(a.path).open('rb') as f:
                 while chunk:=f.read(1024):
                     for event in d.feed(chunk):
-                        print(json.dumps(_event_dict(event)))
+                        print(json.dumps(_event_dict(event,cfg)))
             print(f'Pending bytes at EOF: {d.pending_bytes}; no synthetic flush performed',file=sys.stderr)
         elif a.command=='ftdi-devices':
             from .ftdi import D2XXAPI
@@ -98,11 +101,11 @@ def main(argv=None):
     except (OSError,ValueError,TypeError,RuntimeError) as exc:
         parser.exit(2,f'Error: {exc}\n')
 
-def _event_dict(event):
+def _event_dict(event,config=None):
     data={'valid':event.valid,'received_length':event.received_length,
           'payload_hex':event.payload.hex(),'error':event.error}
     if event.valid:
-        data['decoded']=decode_frame(event.payload).to_dict()
+        data['decoded']=decode_frame(event.payload,config).to_dict()
     return data
 
 def _capture_ft232r(args):
@@ -115,18 +118,19 @@ def _capture_ft232r(args):
         raise ValueError('UART and JSONL outputs must differ')
     if uart_path.exists() or json_path.exists():
         raise ValueError('Output files already exist; choose new filenames')
+    cfg=DecoderConfig(data_standard=getattr(args,'standard',None) or 'winaldl')
     api=D2XXAPI()
     device=select_ftdi_device(api.list_devices(),args.serial)
     valid=invalid=0
     with ExitStack() as stack:
         raw=stack.enter_context(uart_path.open('xb'))
         out=stack.enter_context(json_path.open('x',encoding='utf-8'))
-        reader=stack.enter_context(D2XXReader(D2XXConfig(device.serial_number,args.baud),api))
+        reader=stack.enter_context(D2XXReader(D2XXConfig(device.serial_number,args.baud,frame_length=cfg.frame_length),api))
         start=time.monotonic()
         try:
             while time.monotonic()-start<args.seconds:
                 for event in reader.read_events(raw):
-                    out.write(json.dumps({'time_seconds':round(time.monotonic()-start,6),**_event_dict(event)})+'\n')
+                    out.write(json.dumps({'time_seconds':round(time.monotonic()-start,6),**_event_dict(event,cfg)})+'\n')
                     if event.valid:valid+=1
                     else:invalid+=1
                 raw.flush();out.flush()

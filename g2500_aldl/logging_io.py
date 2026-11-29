@@ -8,7 +8,7 @@ import tempfile
 import threading
 import time
 from ._tables import FIELDS,FLAG_LABELS,DTC_LABELS
-from .logs import _sensor_columns
+from .logs import _sensor_columns, flag_column
 
 SENSOR_NAMES=('PROMID','IAC','Coolant Temp','SPEED','MAP','RPM','TPS','INT','O2',
               'Battery Voltage','Knock counter','BLM','rich / lean counter',
@@ -27,12 +27,12 @@ def documents_directory():
     return Path.home()/'Documents'
 
 def format_log_row(snapshot,elapsed):
-    values=[f'{elapsed:.1f}',*(str(snapshot.raw_fields[n]) for n in FIELDS)]
+    values=[f'{elapsed:.1f}',*(str(value) for value in snapshot.raw_fields.values())]
     sensors=_sensor_columns(snapshot,'us')
     for name in SENSOR_NAMES:
         value,decimals=sensors[name]
-        values.append(f'{value:.{decimals}f}')
-    for groups in (FLAG_LABELS,DTC_LABELS):
+        values.append('' if value is None else f'{value:.{decimals}f}')
+    for groups in snapshot.definitions:
         for register,labels in groups.items():
             raw=snapshot.raw_fields[register]
             values.extend(str(int(bool(raw&(1<<bit)))) for bit in range(len(labels)))
@@ -59,6 +59,8 @@ class WinALDLLogger:
         self._thread.start()
 
     def submit(self,snapshot,received=None):
+        if len(snapshot.raw)!=(self.decoder_config.frame_length if self.decoder_config else 23):
+            raise ValueError('Snapshot frame length does not match logger configuration')
         row=format_log_row(snapshot,max(0,(time.monotonic() if received is None else received)-self.started))
         with self._lock:
             if self._closing:return False
@@ -104,10 +106,12 @@ class WinALDLLogger:
                     with path.with_suffix('.meta.toml').open('x',encoding='utf-8') as meta:
                         meta.write(metadata);meta.flush();os.fsync(meta.fileno())
                 header=HEADER_BYTES
-                if self.decoder_config is not None and self.decoder_config.data_standard=='a179':
-                    from .a179 import FLAG_LABELS as flags, DTC_LABELS as dtcs
-                    columns=HEADER[:40]+tuple(register+':'+label for groups in (flags,dtcs)
-                                              for register,labels in groups.items() for label in labels)
+                if self.decoder_config is not None:
+                    cfg=self.decoder_config
+                    fields=FIELDS[:cfg.frame_length]
+                    columns=('Time',*('RAW:'+n for n in fields),*('SENSOR:'+n for n in SENSOR_NAMES),
+                             *(flag_column(register,label,bit,labels) for groups in cfg.definitions
+                               for register,labels in groups.items() for bit,label in enumerate(labels)))
                     header=('\t'.join(columns)+'\r\n').encode('utf-8')
                 self._write_all(file,header);file.flush();os.fsync(file.fileno())
             except BaseException:

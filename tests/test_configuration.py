@@ -23,8 +23,11 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(MQTTConfig.load(path).host,'192.168.0.240')
             text=path.read_text()
             path.write_text(text.replace('profiles/16146299.toml','profiles/1227747.toml'))
-            with self.assertRaisesRegex(ValueError,'decoder not implemented'):
-                AppConfig.load(path)
+            michael=AppConfig.load(path)
+            self.assertEqual(michael.decoder.profile,'1227747')
+            self.assertEqual(michael.decoder.frame_length,20)
+            self.assertEqual(michael.decoder.data_standard,'a058')
+            self.assertFalse(michael.ecu['physically_verified'])
             path.write_text(text.replace('format_version = 1','format_version = 99'))
             with self.assertRaisesRegex(ValueError,'configuration version'):
                 AppConfig.load(path)

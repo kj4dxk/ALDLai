@@ -117,6 +117,7 @@ class MQTTTests(unittest.TestCase):
 
     def test_close_only_accepts_exact_nonretained_button_press(self):
         publisher = MQTTPublisher.__new__(MQTTPublisher)
+        publisher.close_topic = CLOSE_TOPIC
         import threading
         publisher.stop = threading.Event()
         calls = []

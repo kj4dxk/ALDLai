@@ -39,8 +39,13 @@ class AppConfig:
         if profile.get('format_version') != 1:
             raise ValueError('Unsupported ALDLai profile version')
         decoder = profile['decoder']
-        if not decoder.get('implemented') or decoder['winaldl_profile'] != '16144288':
+        if not decoder.get('implemented') or decoder['winaldl_profile'] not in ('16144288','1227747'):
             raise ValueError('This vehicle profile requires a decoder not implemented by this core')
+        selected = DecoderConfig(data_standard=decoder.get('data_standard','a179'))
+        if selected.profile != decoder['winaldl_profile']:
+            raise ValueError('Decoder standard does not match the selected ECM profile')
+        if decoder.get('frame_bytes',selected.frame_length) != selected.frame_length:
+            raise ValueError('Frame length does not match decoder standard')
         transport = data['transport']
         if transport['backend'] != 'ft232r_d2xx':
             raise ValueError('Only FT232R D2XX is configured')

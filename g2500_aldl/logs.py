@@ -28,6 +28,13 @@ class LogValidation:
     mismatch_counts: dict[str,int]
     examples: dict[str,tuple[Mismatch,...]]
 
+def flag_column(register, label, bit, labels):
+    # WinALDL's 1227747 table repeats AIR Divert for bits 0 and 1.
+    # Preserve both independent bits without duplicate TSV headers.
+    suffix=f' [bit {bit}]' if labels.count(label)>1 else ''
+    return register+':'+label+suffix
+
+
 def read_winaldl_log(path, config: DecoderConfig | None = None):
     """Yield typed rows. RAW: columns are decimal payload bytes, not UART samples.
 
@@ -44,7 +51,8 @@ def read_winaldl_log(path, config: DecoderConfig | None = None):
         fields=reader.fieldnames or []
         if len(fields)!=len(set(fields)):
             raise ValueError('Duplicate log column names')
-        required=['Time']+['RAW:'+name for name in FIELDS]
+        frame_fields=FIELDS[:(config or DecoderConfig()).frame_length]
+        required=['Time']+['RAW:'+name for name in frame_fields]
         if any(name not in fields for name in required):
             raise ValueError('Log requires Time and all 23 RAW: columns')
         for columns in reader:
@@ -55,7 +63,7 @@ def read_winaldl_log(path, config: DecoderConfig | None = None):
                 elapsed=float(columns['Time'])
                 if not isfinite(elapsed) or elapsed<0:
                     raise ValueError('invalid time')
-                payload=bytes(int(columns['RAW:'+name]) for name in FIELDS)
+                payload=bytes(int(columns['RAW:'+name]) for name in frame_fields)
                 snapshot=decode_frame(payload,config)
             except (ValueError,TypeError) as exc:
                 raise ValueError(f'Line {line}: invalid time or RAW payload: {exc}') from exc
@@ -84,22 +92,18 @@ def validate_winaldl_log(path, config: DecoderConfig | None = None) -> LogValida
     failures={u:0 for u in counts}
     examples={u:[] for u in counts}
     n=0; sensor_checks=0
+    metadata=Path(path).with_suffix('.meta.toml')
     for row in read_winaldl_log(path,config):
         n+=1
         for units in counts:
             expected={f'SENSOR:{name}':(value,places) for name,(value,places)
                       in _sensor_columns(row.snapshot,units).items()}
-            groups_to_check=(FLAG_LABELS,DTC_LABELS)
-            metadata=Path(path).with_suffix('.meta.toml')
-            from .configuration import read_toml
-            if metadata.exists() and read_toml(metadata)['decoder']['data_standard']=='a179':
-                from .a179 import FLAG_LABELS as a179_flags, DTC_LABELS as a179_dtcs
-                groups_to_check=(a179_flags,a179_dtcs)
+            groups_to_check=row.snapshot.definitions if config is not None or metadata.exists() else (FLAG_LABELS,DTC_LABELS)
             for groups in groups_to_check:
                 for register,labels in groups.items():
                     byte=row.snapshot.raw_fields[register]
                     for bit,label in enumerate(labels):
-                        expected[f'{register}:{label}']=(int(bool(byte & (1<<bit))),0)
+                        expected[flag_column(register,label,bit,labels)]=(int(bool(byte & (1<<bit))),0)
             for column,(value,places) in expected.items():
                 if column not in row.columns:
                     continue
@@ -107,6 +111,9 @@ def validate_winaldl_log(path, config: DecoderConfig | None = None) -> LogValida
                 if units=='us' and column.startswith('SENSOR:'):
                     sensor_checks+=1
                 logged=row.columns[column]
+                if value is None:
+                    if logged!='': failures[units]+=1
+                    continue
                 try:
                     actual=float(logged)
                     tolerance=(1e-6 if isinstance(value,int) else 0.5*10**(-places)+1e-6) if column.startswith('SENSOR:') else 0

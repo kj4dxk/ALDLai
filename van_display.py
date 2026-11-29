@@ -69,7 +69,7 @@ DTC_NAMES = {
 
 
 def dtc_text(snapshot):
-    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label)}'
+    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label) if snapshot.profile!="1227747" else t.label}'
                       for t in sorted(snapshot.trouble_codes, key=lambda t: t.code)) or 'NONE'
 
 
@@ -126,7 +126,11 @@ def flag_relevance(snapshot):
     for register,bit,_,_ in FLAG_ROWS:
         asserted=bool(snapshot.raw_fields[register] & (1 << bit))
         applies=True
-        if (register,bit) in (('MW2',1),('MWAF1',5)):
+        if snapshot.profile=='1227747' and (register,bit) in (('MW2',1),('MWAF1',5)):
+            applies=True
+        elif snapshot.profile=='1227747' and (register,bit)==('MWAF1',0):
+            applies=False  # Published A058 explicitly says this indication is unreliable.
+        elif (register,bit) in (('MW2',1),('MWAF1',5)):
             applies=idle
         elif (register,bit)==('MCU2IO',3):
             applies=asserted or (running and not park_neutral and snapshot.speed_mph > 0)
@@ -142,6 +146,8 @@ def display_values(snapshot, latest=False):
     values = []
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
+        if value is None:
+            values.append('\u2014');continue
         text = str(value) if spec == 'int' else format(value, spec)
         if latest and attribute == 'oxygen_voltage':
             mixture = 'lean' if value < 0.45 else 'rich' if value > 0.45 else 'reference'
@@ -163,7 +169,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
     while not stop.is_set():
         try:
             messages.put(('status', f'Connecting FT232R {serial} / D2XX / {baud} baud'))
-            with D2XXReader(D2XXConfig(serial,baudrate=baud)) as reader:
+            with D2XXReader(D2XXConfig(serial,baudrate=baud,frame_length=settings.decoder.frame_length)) as reader:
                 messages.put(('status', f'CONNECTED  |  FT232R {serial}  |  D2XX {baud}  |  waiting for van data'))
                 while not stop.is_set():
                     for event in reader.read_events():
@@ -231,7 +237,7 @@ class VanDisplay:
         self.mqtt=None
         self.mqtt_error=''
         try:
-            self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)))
+            self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
         except (ImportError, ValueError, OSError):
             self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
         self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
@@ -268,13 +274,20 @@ class VanDisplay:
         # or associates a history/nominal value with the wrong row.
         rich_index=next(i for i,r in enumerate(FLAG_ROWS) if r[:2]==('MWAF1',6))
         rich=FLAG_ROWS[rich_index]
+        michael=self.settings.decoder.profile=='1227747'
         for i,(name,full,_,_) in enumerate(SENSORS):
+            if michael and i>=13:continue
             rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
             if name=='O2':
                 rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
-        for i,(_,_,short,full) in enumerate(FLAG_ROWS):
+        for i,(register,bit,short,full) in enumerate(FLAG_ROWS):
             if i==rich_index:continue
+            if michael:
+                full=self.settings.decoder.definitions[0][register][bit].replace('_',' ')
+                short={('MW2',1):'MW2 ESC PE',('MWAF1',0):'MWAF1 FLOOD',
+                       ('MWAF1',3):'MWAF1 4-3',('MWAF1',5):'MWAF1 OLD HIGH',
+                       ('MCU2IO',2):'MCU2IO AC DIS',('MCU2IO',5):'MCU2IO HG SW'}.get((register,bit),short)
             rows.append(('flag',short,full,len(SENSORS)+i))
             if short=='MW2 DRP':
                 rows.append(('derived','DRP 60S','Reference pulse set - last 60 seconds',-1))
@@ -350,7 +363,7 @@ class VanDisplay:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
-                nominal='46.7-100 %' if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
+                nominal=('' if self.settings.decoder.profile=='1227747' else '46.7-100 %') if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
                 if row[0]=='flag' and row[1]=='MW2 DRP':
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
@@ -455,7 +468,7 @@ class VanDisplay:
     def open_specification(self):
         from pathlib import Path
         import subprocess
-        path=Path(__file__).resolve().parent/'research'/'A179.DS'
+        path=Path(__file__).resolve().parent/'research'/('A058.DS' if self.settings.decoder.profile=='1227747' else 'A179.DS')
         try:
             if not path.is_file():raise FileNotFoundError(f'Specification not found: {path}')
             # .DS may have no Windows association; open this text specification
@@ -475,6 +488,9 @@ class VanDisplay:
             messagebox.showerror('Open log folder',str(exc),parent=self.root)
 
     def clear_faults(self):
+        if self.settings.decoder.profile=='1227747':
+            messagebox.showinfo('Clear Faults','This read-only connection cannot clear ECM codes electronically. Use the factory procedure for your installed C1500 ECM; the G2500 fuse instructions do not apply automatically.',parent=self.root)
+            return
         # No verified electronic erase operation on this van's 160-baud path.
         # Keep the actual ECM-reported bits visible; never clear them locally.
         messagebox.showinfo('Clear Faults - manual ECM reset required',

@@ -10,7 +10,7 @@ from pathlib import Path
 import threading
 import time
 
-from .decoder import decode_frame
+from .decoder import decode_frame, DecoderConfig
 from .a179 import DTC_LABELS
 from .logging_io import documents_directory
 
@@ -82,12 +82,13 @@ class MQTTConfig:
 
 
 def snapshot_packet(snapshot):
-    packet = {key: round(getattr(snapshot, key), 4) for key, *_ in SENSORS}
+    packet = {key: round(getattr(snapshot, key), 4) for key, *_ in SENSORS
+              if getattr(snapshot,key) is not None}
     packet['received_at'] = datetime.now(timezone.utc).isoformat()
     packet['flags'] = {f'{f.register.lower()}_{f.bit}': int(f.set) for f in snapshot.flags}
     packet['dtc'] = {str(int(label.split()[0])):
                      int(bool(snapshot.raw_fields[register] & (1 << bit)))
-                     for register, labels in DTC_LABELS.items()
+                     for register, labels in snapshot.definitions[1].items()
                      for bit, label in enumerate(labels)}
     codes = sorted(snapshot.trouble_codes, key=lambda t: t.code)
     packet['fault_codes'] = ', '.join(str(t.code) for t in codes) or 'NONE'
@@ -96,30 +97,38 @@ def snapshot_packet(snapshot):
     return packet
 
 
-def discovery_messages(config):
+def discovery_messages(config, decoder_config=None):
     """Return stable topics/payloads for 16 readings, 24 flags, 24 DTCs, 2 summaries."""
-    device = {'identifiers': [DEVICE_ID], 'name': 'ALDLai GMC G2500',
+    decoder_config=decoder_config or DecoderConfig()
+    michael=decoder_config.profile=='1227747'
+    device_id='aldlai_c1500' if michael else DEVICE_ID
+    base='aldlai/c1500' if michael else BASE
+    app_availability=base+'/app/availability'
+    device = {'identifiers': [device_id], 'name': 'ALDLai GMC G2500',
               'manufacturer': 'GMC', 'model': '1992 G2500 5.7L TBI / WinALDL 16144288'}
 
+    if michael:device.update(name='ALDLai GMC C1500',model='1991 C1500 5.7L TBI / 1227747 (provisional)')
+
     def item(domain, key, name, template, **extra):
-        payload = {'name': name, 'unique_id': f'{DEVICE_ID}_{key}',
-                   'state_topic': f'{BASE}/state', 'value_template': template,
-                   'availability': [{'topic': APP_AVAILABILITY}, {'topic': f'{BASE}/availability'}],
+        payload = {'name': name, 'unique_id': f'{device_id}_{key}',
+                   'state_topic': f'{base}/state', 'value_template': template,
+                   'availability': [{'topic': app_availability}, {'topic': f'{base}/availability'}],
                    'availability_mode': 'all', 'device': device, 'expire_after': 10, **extra}
-        return f'{config.discovery_prefix}/{domain}/{DEVICE_ID}/{key}/config', payload
+        return f'{config.discovery_prefix}/{domain}/{device_id}/{key}/config', payload
 
     result = []
     for key, name, unit, device_class in SENSORS:
+        if michael and key in ('switch_voltage','idle_rpm','scaled_tps_percent'):continue
         extra = {}
         if unit: extra['unit_of_measurement'] = unit
         if device_class: extra['device_class'] = device_class
         # Event counters can wrap/reset; do not mark them total_increasing.
         result.append(item('sensor', key, name, '{{ value_json.'+key+' }}', **extra))
-    for flag in decode_frame(bytes(23)).flags:
+    for flag in decode_frame(bytes(decoder_config.frame_length),decoder_config).flags:
         key = f'{flag.register.lower()}_{flag.bit}'
         result.append(item('binary_sensor', key, flag.label.replace('_', ' '),
                            "{{ value_json.flags['"+key+"'] }}", payload_on='1', payload_off='0'))
-    for labels in DTC_LABELS.values():
+    for labels in decoder_config.definitions[1].values():
         for label in labels:
             code = label.split()[0]
             extra = {'device_class': 'problem'}
@@ -128,13 +137,13 @@ def discovery_messages(config):
                                "{{ value_json.dtc['"+code+"'] }}",
                                payload_on='1', payload_off='0', **extra))
     result.append(item('sensor', 'fault_codes', 'Stored Fault Codes', '{{ value_json.fault_codes }}',
-                       json_attributes_topic=f'{BASE}/state',
+                       json_attributes_topic=f'{base}/state',
                        json_attributes_template='{{ {"fault_details": value_json.fault_details} | tojson }}'))
     result.append(item('sensor', 'fault_count', 'Stored Fault Count', '{{ value_json.fault_count }}'))
-    result.append((f'{config.discovery_prefix}/button/{DEVICE_ID}/close/config', {
-        'name': 'Close Program', 'unique_id': DEVICE_ID+'_close',
-        'device': device, 'command_topic': CLOSE_TOPIC, 'payload_press': CLOSE_PAYLOAD,
-        'availability_topic': APP_AVAILABILITY, 'qos': 1, 'retain': False,
+    result.append((f'{config.discovery_prefix}/button/{device_id}/close/config', {
+        'name': 'Close Program', 'unique_id': device_id+'_close',
+        'device': device, 'command_topic': base+'/command/close', 'payload_press': CLOSE_PAYLOAD,
+        'availability_topic': app_availability, 'qos': 1, 'retain': False,
         'entity_category': 'config', 'message_expiry_interval': {'seconds': 10},
     }))
     return result
@@ -142,19 +151,25 @@ def discovery_messages(config):
 
 class MQTTPublisher:
     """One bounded latest-sample slot; MQTT retry/availability independent of USB."""
-    def __init__(self, config, on_close=None):
+    def __init__(self, config, on_close=None, decoder_config=None):
         from importlib import import_module
         mqtt = import_module('paho.mqtt.client')
         if not hasattr(mqtt, 'CallbackAPIVersion'):
             raise ImportError('MQTT requires paho-mqtt 2.x; use the project environment')
         self.config = config
+        self.decoder_config=decoder_config or DecoderConfig()
+        michael=self.decoder_config.profile=='1227747'
+        self.device_id='aldlai_c1500' if michael else DEVICE_ID
+        self.base='aldlai/c1500' if michael else BASE
+        self.close_topic=self.base+'/command/close'
+        self.app_availability=self.base+'/app/availability'
         self.on_close = on_close
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                                  client_id=DEVICE_ID, protocol=mqtt.MQTTv5)
+                                  client_id=self.device_id, protocol=mqtt.MQTTv5)
         self.client.connect_timeout = 4.0
         self.client.username_pw_set(config.username, config.password)
         if config.tls: self.client.tls_set()
-        self.client.will_set(APP_AVAILABILITY, 'offline', qos=1, retain=True)
+        self.client.will_set(self.app_availability, 'offline', qos=1, retain=True)
         self.client.max_queued_messages_set(100)
         self.client.reconnect_delay_set(1, 30)
         self.client.on_connect = self._on_connect
@@ -179,8 +194,8 @@ class MQTTPublisher:
             return
         self.error = ''
         client.subscribe(self.config.birth_topic, qos=1)
-        client.subscribe(CLOSE_TOPIC, qos=1)
-        client.publish(APP_AVAILABILITY,'online',qos=1,retain=True)
+        client.subscribe(self.close_topic, qos=1)
+        client.publish(self.app_availability,'online',qos=1,retain=True)
         self.discover.set()
         self.connected.set()
 
@@ -189,7 +204,7 @@ class MQTTPublisher:
         if not self.stop.is_set(): self.error = 'MQTT disconnected; retrying'
 
     def _on_message(self, client, userdata, message):
-        if (message.topic == CLOSE_TOPIC and message.payload == CLOSE_PAYLOAD.encode()
+        if (message.topic == self.close_topic and message.payload == CLOSE_PAYLOAD.encode()
                 and not getattr(message, 'retain', False) and not self.stop.is_set()):
             if self.on_close is not None: self.on_close()
             return
@@ -210,7 +225,7 @@ class MQTTPublisher:
                     continue
                 if self.discover.is_set():
                     self.discover.clear()
-                    for topic, payload in discovery_messages(self.config):
+                    for topic, payload in discovery_messages(self.config,self.decoder_config):
                         if self.stop.is_set() or not self.connected.is_set(): break
                         info = self.client.publish(topic, json.dumps(payload), qos=1, retain=True)
                         try:
@@ -225,20 +240,20 @@ class MQTTPublisher:
                 fresh = latest is not None and time.monotonic()-latest[1] < 5
                 state = 'online' if fresh else 'offline'
                 if fresh and latest[1] != previous:
-                    info = self.client.publish(f'{BASE}/state', json.dumps(snapshot_packet(latest[0])), qos=0, retain=False)
+                    info = self.client.publish(f'{self.base}/state', json.dumps(snapshot_packet(latest[0])), qos=0, retain=False)
                     if info.rc == 0:
                         previous = latest[1]
                         self.sent += 1
                 if state != availability:
-                    info = self.client.publish(f'{BASE}/availability', state, qos=1, retain=True)
+                    info = self.client.publish(f'{self.base}/availability', state, qos=1, retain=True)
                     if info.rc == 0: availability = state
         except Exception:
             self.error = 'MQTT publisher error; restart publisher'
         finally:
             try:
                 if self.connected.is_set():
-                    self.client.publish(f'{BASE}/availability', 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
-                    self.client.publish(APP_AVAILABILITY, 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
+                    self.client.publish(f'{self.base}/availability', 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
+                    self.client.publish(self.app_availability, 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
             except Exception:
                 pass
             self.client.disconnect()
