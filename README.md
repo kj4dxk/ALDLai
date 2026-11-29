@@ -14,15 +14,28 @@ Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB
 
 ## FT232R cable and ALDL pinout
 
+### Option 1: FT232R module harness shown in the photo
+
 ![Reference photo of an FT232R USB-serial module harness spliced to a diagnostic cable](docs/images/aldl-ftdi-reference.jpeg)
 
-*Reference splice photo: its module harness uses green TXD and white RXD joined
-to a brown/tan data wire, with the two black ground wires joined and a red wire
-unused. These are the photo's wire colors, not the colors of every FTDI cable.*
+The photo documents this harness arrangement:
+
+| Module harness wire | Connection shown in the photo |
+| --- | --- |
+| Black, ground | Black ground wire from the diagnostic cable |
+| Green, TXD, and white, RXD | Both joined to the diagnostic cable's brown/tan data wire |
+| Red wire on the diagnostic cable | Unused |
+
+This option describes the pictured interface. Its connector-pin mapping,
+electrical interface, and resistor arrangement have not been verified for the
+G2500. The TXD/RXD splice shown is specific to that design; it is not a general
+instruction for arbitrary push-pull TTL adapters.
+
+### Option 2: FTDI TTL-232RG cable signal pinout
 
 For the **FTDI TTL-232RG cable identified during testing**, the saved cable
 diagram and [FTDI datasheet](https://ftdichip.com/wp-content/uploads/2023/07/DS_TTL-232RG_CABLES.pdf)
-identify the following signals. ALDL letters below refer to the G2500's **12-pin**
+identify these signals. ALDL letters below refer to the G2500's **12-pin**
 connector; use the molded letters rather than guessing connector orientation.
 
 | FTDI wire color | Signal | G2500 ALDL connection / use |
@@ -34,15 +47,18 @@ connector; use the molded letters rather than guessing connector orientation.
 | Green | RTS#, handshake output | Not needed for the receive-data connection |
 | Red | VCC, cable power output | Not needed for the receive-data connection; do not connect to vehicle 12 V |
 
-The reference photo's **green/white** TXD/RXD colors must not be substituted for
-the **orange/yellow** colors in this cable's diagram. WinALDL's 160-baud receive
-path does not send serial data to the ECM, so the photo's TXD/RXD splice is not
-an instruction to short the outputs of an arbitrary TTL adapter onto the bus.
-
 These are signal assignments, not a verified as-built schematic of the tested
 cable. Any series resistor, pull-up, level protection, or inversion circuitry
 still needs physical verification. The USB description reported
 `TTL232RG-VREG1V8`; do not infer its electrical limits from another cable variant.
+WinALDL's 160-baud receive path does not send serial data to the ECM.
+
+### Choosing between the options
+
+Use the signal names and documentation for your actual cable. The photo's
+**green TXD / white RXD** and the TTL-232RG cable's **orange TXD / yellow RXD**
+are different color schemes; do not combine them.
+
 The optional **10 kΩ resistor between ALDL A and B** selects an ECM diagnostic
 mode rather than connecting receive data. The 10 kΩ mode indication was clear
 in all 458 samples across the initial recording and test drive; that does not
