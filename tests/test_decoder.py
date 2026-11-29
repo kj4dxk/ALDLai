@@ -23,6 +23,15 @@ class DecoderTests(unittest.TestCase):
         self.assertTrue(decode_frame(payload).closed_loop)
         self.assertEqual([f.label for f in decode_frame(payload).flags if f.set],['Closed Loop Flag'])
 
+    def test_van_specific_flag_names_match_source_bit_positions(self):
+        flags={(f.register,f.bit):f.label for f in decode_frame(bytes(23)).flags}
+        self.assertEqual(flags['MW2',1],'OL Idle Flag')
+        self.assertEqual(flags['MW2',6],'1st time Idle Flag')
+        self.assertEqual(flags['MWAF1',3],'AF Cold Park')
+        self.assertEqual(flags['MWAF1',5],'CL Idle')
+        self.assertEqual(flags['MWAF1',2],'Low Battery (IAC Inhibited)')
+        self.assertEqual(flags['MWAF1',4],'Asynchronous Fuel Flag')
+
     def test_diagnostic_bit_order(self):
         # Table is low-bit first: VSS=bit0, engine-not-running=bit7.
         cases={11:[24,23,22,21,15,14,13,12],12:[42,41,35,34,33,32,31,25],13:[55,54,53,52,51,45,44,43]}

@@ -100,10 +100,10 @@ class Snapshot:
     def flags(self) -> tuple[Flag, ...]:
         # Keep combined application labels where the executable does not distinguish them.
         labels = {k: list(v) for k, v in FLAG_LABELS.items()}
-        labels['MW2'][1] = '1st time Idle Flag'
-        labels['MW2'][6] = 'OL Idle Flag'
-        labels['MWAF1'][2] = 'CL Idle'
-        labels['MWAF1'][4] = 'AF Cold Park'
+        labels['MW2'][1] = 'OL Idle Flag'
+        labels['MW2'][6] = '1st time Idle Flag'
+        labels['MWAF1'][5] = 'CL Idle'
+        labels['MWAF1'][3] = 'AF Cold Park'
         return tuple(Flag(name, bit, label, bool(self.raw[FIELDS.index(name)] & (1 << bit)))
                      for name, group in labels.items() for bit, label in enumerate(group))
 

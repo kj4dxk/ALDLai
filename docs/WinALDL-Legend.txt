@@ -122,10 +122,10 @@ Flag acronym expansions:
   k     = kilo; e.g. 10k Ohms = 10,000 ohms.
 
 Van-specific application notes from the WinALDL supported-ECM table:
-  MW2 bit 1   -> 1st time Idle Flag.
-  MW2 bit 6   -> OL Idle Flag.
-  MWAF1 bit 2 -> CL Idle.
-  MWAF1 bit 4 -> AF Cold Park.
+  MW2 bit 1   -> OL Idle Flag.
+  MW2 bit 6   -> 1st time Idle Flag.
+  MWAF1 bit 5 -> CL Idle.
+  MWAF1 bit 3 -> AF Cold Park.
   SWITCH_VOLTAGE -> FP Switch Voltage (Fuel Pump).
   MWAF1 bit 7 -> Closed Loop Flag; directly confirmed by the decoder.
 Other slash-separated labels remain application-dependent; no extra resolution
@@ -288,7 +288,8 @@ Flag and error labels: research/extracted-tables.json in g2500-core.
 Bit serialization: function 0x004195C0, bit 0 through bit 7.
 Sensor conversions and table conditions: function 0x00416440.
 Statistical selector names: function 0x0041B8A0 and embedded strings.
-Author manual: C:\Program Files (x86)\WinALDLeadme.txt.
+Author manual: C:\Program Files (x86)\WinALDL
+eadme.txt.
 Author supported applications: https://winaldl.joby.se/aldldata.htm
 Author screen explanations: https://winaldl.joby.se/aldlscreen.htm
 

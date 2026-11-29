@@ -37,14 +37,43 @@ SENSORS = (
 SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
                 'V','V','events','counts','counts','V','RPM','%')
 
+# WinALDL flag registers/bits, with abbreviations expanded for this van.
+FLAG_ROWS = (
+    ('MW2',0,'MW2 VSS','Vehicle speed sensor pulse occurred'),
+    ('MW2',1,'MW2 OL IDLE','Open-loop idle flag'),
+    ('MW2',2,'MW2 DRP','Distributor reference pulse occurred'),
+    ('MW2',3,'MW2 TEST','Factory test mode'),
+    ('MW2',4,'MW2 DIAG','Diagnostic mode'),
+    ('MW2',5,'MW2 ALDL','Assembly Line Diagnostic Link mode'),
+    ('MW2',6,'MW2 FIRST IDLE','First-time idle flag'),
+    ('MW2',7,'MW2 IDLE','Idle flag'),
+    ('MWAF1',0,'MWAF1 FLOOD','Clear flood / not closed loop'),
+    ('MWAF1',1,'MWAF1 BLM','Block Learn Multiplier enabled'),
+    ('MWAF1',2,'MWAF1 LOW BAT','Low battery - idle control inhibited'),
+    ('MWAF1',3,'MWAF1 AF PARK','Air/fuel cold-park flag'),
+    ('MWAF1',4,'MWAF1 ASYNC','Asynchronous fuel delivery'),
+    ('MWAF1',5,'MWAF1 CL IDLE','Closed-loop idle flag'),
+    ('MWAF1',6,'MWAF1 RICH','Rich mixture flag'),
+    ('MWAF1',7,'MWAF1 CL','Closed-loop oxygen feedback active'),
+    ('MCU2IO',0,'MCU2IO AIR','Air switch / fan 1 / idle-kicker light'),
+    ('MCU2IO',1,'MCU2IO DIVERT','Air diversion / fan 2'),
+    ('MCU2IO',2,'MCU2IO AC OFF','Air conditioning disabled'),
+    ('MCU2IO',3,'MCU2IO TCC','Torque converter clutch locked'),
+    ('MCU2IO',4,'MCU2IO PN','Park / neutral input'),
+    ('MCU2IO',5,'MCU2IO NO HIGH','Not in high gear'),
+    ('MCU2IO',6,'MCU2IO KICKER','Idle-kicker switch / heated windshield'),
+    ('MCU2IO',7,'MCU2IO NO AC','No air-conditioning request'),
+)
+
 def display_values(snapshot, latest=False):
     values = []
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
         text = str(value) if spec == 'int' else format(value, spec)
         values.append(text + (' '+unit if latest and unit else ''))
-    values += ['YES' if snapshot.closed_loop else 'NO',
-               ','.join(str(t.code) for t in snapshot.trouble_codes) or 'NONE']
+    values += [bool(snapshot.raw_fields[register] & (1 << bit))
+               for register,bit,_,_ in FLAG_ROWS]
+    values += [','.join(str(t.code) for t in snapshot.trouble_codes) or 'NONE']
     return values
 
 
@@ -119,10 +148,11 @@ class VanDisplay:
 
     def rows(self):
         rows=[('section','DECODED SENSOR DATA')]
-        rows += [('data',name,full) for name,full,_,_ in SENSORS]
-        rows += [('section','STATUS')]
-        rows += [('data','CL','Closed Loop - oxygen feedback active'),
-                 ('data','DTC','Set Diagnostic Trouble Codes')]
+        rows += [('data',name.replace('_',' '),full.replace('_',' ')) for name,full,_,_ in SENSORS]
+        rows += [('section','STATUS FLAGS - filled green = 1; red ring = 0')]
+        rows += [('flag',short,full) for _,_,short,full in FLAG_ROWS]
+        rows += [('section','DIAGNOSTIC STATUS')]
+        rows += [('data','DTC','Set Diagnostic Trouble Codes')]
         return rows
 
     def paint(self):
@@ -148,9 +178,9 @@ class VanDisplay:
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
         c.create_text(10,61,text='Newest at left; older readings march to the right.  Close window to disconnect.',anchor='w',fill=GREEN,font=('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
-        acronym_width=max(measure.measure(row[1]) for row in rows if row[0]=='data')+14
+        acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag'))+14
         name_measure=tkfont.Font(font=name_font)
-        name_width=max(name_measure.measure(row[2]) for row in rows if row[0]=='data')+14
+        name_width=max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag'))+14
         start=acronym_width+name_width
         value_width=max(80,measure.measure('255 counts')+14)
         columns=max(1,int((w-start)/value_width))
@@ -173,7 +203,16 @@ class VanDisplay:
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 for j in range(min(columns,len(self.history))):
-                    self.text(start+j*value_width+4,yy+row_height/2,self.history[j][2 if j==0 else 1][value_row],value_width-8,bold if j==0 else font)
+                    value=self.history[j][2 if j==0 else 1][value_row]
+                    if row[0]=='flag':
+                        radius=min(8,row_height*0.28)
+                        cx=start+(j+0.5)*value_width
+                        cy=yy+row_height/2
+                        c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
+                                      fill=GREEN if value else '#000000',
+                                      outline=GREEN if value else '#ff3030',width=2)
+                    else:
+                        self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,bold if j==0 else font)
                 value_row+=1
         end=top+(len(rows)+1)*row_height
         for xx in boundaries:c.create_line(xx,top,xx,end,fill=GRID)
