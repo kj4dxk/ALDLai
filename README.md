@@ -1,5 +1,10 @@
 # ALDLai
 
+## [Download ALDLai.exe — latest Windows x64 release](https://github.com/kj4dxk/ALDLai/releases/latest/download/ALDLai.exe)
+
+**Download and double-click. No Python or application installation needed.**
+[Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
+
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
 Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
