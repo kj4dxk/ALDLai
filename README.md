@@ -33,6 +33,8 @@ instruction for arbitrary push-pull TTL adapters.
 
 ### Option 2: FTDI TTL-232RG cable signal pinout
 
+Product reference: [FTDI TTL-232RG-VIP-WE at DigiKey](https://www.digikey.com/en/products/detail/ftdi-future-technology-devices-international-ltd/TTL-232RG-VIP-WE/2441358).
+
 For the **FTDI TTL-232RG cable identified during testing**, the saved cable
 diagram and [FTDI datasheet](https://ftdichip.com/wp-content/uploads/2023/07/DS_TTL-232RG_CABLES.pdf)
 identify these signals. ALDL letters below refer to the G2500's **12-pin**
@@ -45,7 +47,13 @@ connector; use the molded letters rather than guessing connector orientation.
 | Orange | TXD, transmit output | Not needed for this receive-only application |
 | Brown | CTS#, handshake input | Not used by this application |
 | Green | RTS#, handshake output | Not needed for the receive-data connection |
-| Red | VCC, cable power output | Not needed for the receive-data connection; do not connect to vehicle 12 V |
+| Red | VCC / VCCIO, variant-dependent | VREG1V8: power output, not needed for receive data. VIP: external I/O-voltage reference input, required for its interface. Never connect to vehicle 12 V. |
+
+The linked **VIP-WE** variant requires an external **1.8–5.25 V VCCIO reference**
+to set its logic levels; its red wire is an **input**, unlike the power-output
+wire on the VREG1V8 variant. See [FTDI's VIP product description](https://ftdichip.com/products/ttl-232rg-vip-we/)
+and the cable datasheet. The shared RXD/TXD wire colors do not make the two
+variants' power wiring interchangeable.
 
 These are signal assignments, not a verified as-built schematic of the tested
 cable. Any series resistor, pull-up, level protection, or inversion circuitry
