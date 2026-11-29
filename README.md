@@ -12,6 +12,42 @@ Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB
 
 *The dashboard displaying recorded test-drive data while waiting for a live connection. Click the image for full resolution.*
 
+## FT232R cable and ALDL pinout
+
+![Reference photo of an FT232R USB-serial module harness spliced to a diagnostic cable](docs/images/aldl-ftdi-reference.jpeg)
+
+*Reference splice photo: its module harness uses green TXD and white RXD joined
+to a brown/tan data wire, with the two black ground wires joined and a red wire
+unused. These are the photo's wire colors, not the colors of every FTDI cable.*
+
+For the **FTDI TTL-232RG cable identified during testing**, the saved cable
+diagram and [FTDI datasheet](https://ftdichip.com/wp-content/uploads/2023/07/DS_TTL-232RG_CABLES.pdf)
+identify the following signals. ALDL letters below refer to the G2500's **12-pin**
+connector; use the molded letters rather than guessing connector orientation.
+
+| FTDI wire color | Signal | G2500 ALDL connection / use |
+| --- | --- | --- |
+| Black | GND | ALDL **A**, ground |
+| Yellow | RXD, receive input | Receives the 160-baud signal from ALDL **E**, through any required interface components |
+| Orange | TXD, transmit output | Not needed for this receive-only application |
+| Brown | CTS#, handshake input | Not used by this application |
+| Green | RTS#, handshake output | Not needed for the receive-data connection |
+| Red | VCC, cable power output | Not needed for the receive-data connection; do not connect to vehicle 12 V |
+
+The reference photo's **green/white** TXD/RXD colors must not be substituted for
+the **orange/yellow** colors in this cable's diagram. WinALDL's 160-baud receive
+path does not send serial data to the ECM, so the photo's TXD/RXD splice is not
+an instruction to short the outputs of an arbitrary TTL adapter onto the bus.
+
+These are signal assignments, not a verified as-built schematic of the tested
+cable. Any series resistor, pull-up, level protection, or inversion circuitry
+still needs physical verification. The USB description reported
+`TTL232RG-VREG1V8`; do not infer its electrical limits from another cable variant.
+The optional **10 kΩ resistor between ALDL A and B** selects an ECM diagnostic
+mode rather than connecting receive data. The 10 kΩ mode indication was clear
+in all 458 samples across the initial recording and test drive; that does not
+prove the absence of a resistor elsewhere in the cable.
+
 ## Getting started
 
 **Vehicle support:** A179 for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 and
