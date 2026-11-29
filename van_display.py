@@ -309,7 +309,7 @@ class VanDisplay:
                         if row[1]=='O2':
                             # Each history cell carries its own voltage; never use
                             # the newest sample to color older measurements.
-                            voltage=float(str(value).split()[0])
+                            voltage=float(self.history[j][1][value_row])
                             if voltage < 0.45: color=O2_LEAN
                             elif voltage > 0.45: color=O2_RICH
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
