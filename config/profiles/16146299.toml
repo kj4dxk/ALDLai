@@ -7,7 +7,8 @@ make = "GMC"
 model = "G2500 Vandura"
 engine = "5.7L TBI L05"
 vin = "1GDEG25K8N7501591"
-transmission = "Automatic - exact model unverified"
+transmission = "700R4"
+transmission_confirmed_by_owner = true
 
 [ecu]
 service_number = "16146299"

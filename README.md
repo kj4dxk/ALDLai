@@ -100,7 +100,7 @@ Its contents remain untouched as a legacy copy. Credentials stay local.
 profiles in `config/profiles/` are also installed under Documents/ALDLai/profiles.
 `16146299.toml` is Paul's active 1992 G2500 profile (WinALDL decoder 16144288).
 `1227747.toml` records Michael's 1991 GMC C1500 2WD 5.7L TBI and reported
-transmission 400r4. Michael's ECM is provisional pending label/PROM confirmation;
+transmission 700R4 (confirmed by Paul, matching his van). Michael's ECM is provisional pending label/PROM confirmation;
 his profile is inactive, with decoder implementation explicitly disabled.
 Selecting it fails clearly rather than silently applying Paul's data layout.
 See `docs/Vehicles.txt`. Python 3.11 uses standard-library tomllib; Python 3.10
