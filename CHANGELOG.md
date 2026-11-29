@@ -1,5 +1,14 @@
 # Release notes
 
+## 2026.11.28.2146
+
+- Restore the newest compatible nonempty recording at dashboard startup.
+- Display the latest 60 complete samples with their recorded time and filename.
+- Skip empty/corrupt/incompatible logs and preserve complete rows before an incomplete tail.
+- Let live data replace historical data without publishing or logging old samples.
+
+Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+
 ## 2026.11.28.2143
 
 - Implement A058 / 1227747 20-byte decoding for Michael's provisional C1500 profile.

@@ -11,7 +11,8 @@ import tkinter.font as tkfont
 from tkinter import messagebox
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame, __version__
-from g2500_aldl.logging_io import WinALDLLogger
+from g2500_aldl.logging_io import WinALDLLogger, documents_directory
+from g2500_aldl.history import newest_history
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
 
@@ -227,6 +228,7 @@ class VanDisplay:
         self.stop = threading.Event()
         self.messages = queue.Queue()
         self.status = 'Starting FT232R direct USB connection...'
+        self.recorded_history = None
         self.last_frame = None
         self.drp_average = ReferencePulseAverage()
         self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
@@ -240,6 +242,13 @@ class VanDisplay:
             self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
         except (ImportError, ValueError, OSError):
             self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
+        def restore_history():
+            try:
+                saved=newest_history(documents_directory()/'WinALDL',self.settings.decoder)
+                self.messages.put(('recorded',saved))
+            except (OSError,ValueError):
+                self.messages.put(('recorded',None))
+        threading.Thread(target=restore_history,daemon=True).start()
         self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
@@ -311,6 +320,9 @@ class VanDisplay:
         title=('Consolas',-max(12,min(24,size+3)),'bold')
         c.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
         status=self.status
+        if self.recorded_history is not None:
+            saved=self.recorded_history
+            status=f'RECORDED {saved.timestamp(saved.rows[-1])} | {saved.path.name} | waiting for live data'
         age=''
         if self.last_frame is not None:
             elapsed=time.monotonic()-self.last_frame
@@ -323,7 +335,7 @@ class VanDisplay:
                 age+='  |  -- Hz'
             if elapsed>4:status='NO FRESH DATA - showing last received values'
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
-        self.text(10,61,'Newest at left; older at right.  |  '+(self.mqtt.status() if self.mqtt else self.mqtt_error),w-20,('Consolas',-max(8,size-2)))
+        self.text(10,61,'Newest at left; older at right.  |  '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
         acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag','derived'))+14
         name_measure=tkfont.Font(font=name_font)
@@ -449,9 +461,14 @@ class VanDisplay:
             if kind=='close':
                 self.close()
                 return
-            if kind=='status':self.status=value
+            if kind=='recorded':
+                self.restore_recorded(value)
+            elif kind=='status':self.status=value
             elif kind=='frame':
                 timestamp,snapshot,received=value
+                if self.recorded_history is not None:
+                    self.history.clear();self.drp_average=ReferencePulseAverage()
+                    self.recorded_history=None
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
                                          flag_relevance(snapshot),
@@ -464,6 +481,20 @@ class VanDisplay:
                 self.status=f'LIVE  |  D2XX {self.settings.baudrate}  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
+
+    def restore_recorded(self,saved):
+        # A slow disk read must never replace live data already received.
+        if saved is None or self.last_frame is not None:return
+        self.recorded_history=saved
+        self.history.clear()
+        average=ReferencePulseAverage()
+        for row in saved.rows:
+            snapshot=row.snapshot
+            self.history.appendleft((saved.timestamp(row).split(' ')[1],
+                                     display_values(snapshot),display_values(snapshot,latest=True),
+                                     flag_relevance(snapshot),
+                                     average.add(row.time_seconds,bool(snapshot.raw_fields['MW2'] & 4))))
+        self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
 
     def open_specification(self):
         from pathlib import Path

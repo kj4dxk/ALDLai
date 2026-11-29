@@ -1,7 +1,7 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2143**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2146**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
@@ -67,6 +67,11 @@ With a compatible ALDL cable connected to the supported vehicle and USB, run:
 Use this console launch first so startup errors remain visible. For later launches,
 double-click `launch_display.pyw` to use the same local environment without a console.
 The dashboard opens on the right half of the screen and connects automatically.
+At startup it reads the newest compatible recording with complete data from
+`Documents/WinALDL` and displays its last 60 samples, newest at the left.
+Empty or unreadable newer files are skipped. A RECORDED banner shows the file
+and sample date/time until live frames replace the recorded history. Historical
+samples are never republished to MQTT or appended to a new recording.
 Turn the ignition on; the dashboard waits when the ECM sends no frames.
 Logging starts automatically in `Documents/WinALDL`. Keep each `.meta.toml` file
 with its matching `_LOG.txt` recording. Close the window normally to flush the log
