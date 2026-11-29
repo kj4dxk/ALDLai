@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from g2500_aldl import decode_frame
-from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher, discovery_messages, snapshot_packet, BASE
+from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher, discovery_messages, snapshot_packet, BASE, CLOSE_TOPIC, APP_AVAILABILITY
 
 
 class Info:
@@ -51,18 +51,23 @@ class MQTTTests(unittest.TestCase):
 
     def test_discovery_matches_all_packet_fields_and_stable_unique_ids(self):
         configs = discovery_messages(self.config())
-        self.assertEqual(len(configs), 66)
-        self.assertEqual(len({p['unique_id'] for _, p in configs}), 66)
-        self.assertEqual(len({t for t, _ in configs}), 66)
+        self.assertEqual(len(configs), 67)
+        self.assertEqual(len({p['unique_id'] for _, p in configs}), 67)
+        self.assertEqual(len({t for t, _ in configs}), 67)
         packet = snapshot_packet(decode_frame(bytes(23)))
         self.assertEqual(len(packet['flags']), 24)
         self.assertEqual(len(packet['dtc']), 24)
         self.assertEqual(packet['fault_codes'], 'NONE')
         for topic, p in configs:
             self.assertTrue(topic.startswith('homeassistant/'))
-            self.assertEqual(p['availability_topic'], BASE+'/availability')
-            self.assertEqual(p['expire_after'], 10)
-            self.assertNotIn('command_topic', p)
+            if '/button/' in topic:
+                self.assertEqual(p['command_topic'], CLOSE_TOPIC)
+                self.assertFalse(p['retain'])
+                self.assertEqual(p['availability_topic'], APP_AVAILABILITY)
+            else:
+                self.assertEqual(p['availability_mode'], 'all')
+                self.assertEqual(p['expire_after'], 10)
+                self.assertNotIn('command_topic', p)
 
     def test_faults_use_raw_bit_order_and_do_not_claim_active_status(self):
         raw = bytearray(23)
@@ -97,15 +102,32 @@ class MQTTTests(unittest.TestCase):
             self.assertEqual(client.messages, [])  # No network connection, no backlog.
             publisher._on_connect(client, None, None, SimpleNamespace(is_failure=False), None)
             wait_for(lambda: any(t == BASE+'/availability' and p == 'online' for t, p, _ in client.messages))
-            self.assertEqual(sum(t.endswith('/config') for t, _, _ in client.messages), 66)
+            self.assertEqual(sum(t.endswith('/config') for t, _, _ in client.messages), 67)
             self.assertTrue(all(k['retain'] for t, _, k in client.messages if t.endswith('/config')))
             states = [json.loads(p) for t, p, _ in client.messages if t == BASE+'/state']
             self.assertEqual(states[-1]['rpm'], 0)
             publisher._on_message(client, None, SimpleNamespace(topic='homeassistant/status', payload=b'online'))
-            wait_for(lambda: sum(t.endswith('/config') for t, _, _ in client.messages) == 132)
+            wait_for(lambda: sum(t.endswith('/config') for t, _, _ in client.messages) == 134)
             publisher.submit(decode_frame(bytes(23)), time.monotonic()-6)
             wait_for(lambda: client.messages[-1][1] == 'offline')
         finally:
             publisher.request_close()
             self.assertTrue(publisher.done.wait(3))
-            self.assertEqual(client.messages[-1][0:2], (BASE+'/availability', 'offline'))
+            self.assertEqual(client.messages[-1][0:2], (APP_AVAILABILITY, 'offline'))
+
+    def test_close_only_accepts_exact_nonretained_button_press(self):
+        publisher = MQTTPublisher.__new__(MQTTPublisher)
+        import threading
+        publisher.stop = threading.Event()
+        calls = []
+        publisher.on_close = lambda: calls.append('close')
+        publisher.config = self.config()
+        publisher.discover = threading.Event()
+        for payload, retain in [(b'close', False), (b'PRESS', True), (b'', False)]:
+            publisher._on_message(None, None, SimpleNamespace(topic=CLOSE_TOPIC,payload=payload,retain=retain))
+        self.assertEqual(calls, [])
+        publisher._on_message(None, None, SimpleNamespace(topic=CLOSE_TOPIC,payload=b'PRESS',retain=False))
+        self.assertEqual(calls, ['close'])
+        publisher.stop.set()
+        publisher._on_message(None, None, SimpleNamespace(topic=CLOSE_TOPIC,payload=b'PRESS',retain=False))
+        self.assertEqual(calls, ['close'])

@@ -58,7 +58,7 @@ Retained discovery: `homeassistant/<sensor|binary_sensor>/aldlai_g2500/<key>/con
 JSON snapshots: `aldlai/g2500/state` (non-retained, one packet per received sample).
 Availability: `aldlai/g2500/availability` (retained, with an offline last will).
 The device is ALDLai GMC G2500: 16 sensor readings, 24 status bits, 24 stored DTC
-bits, stored fault-code list and count (66 entities). Unused DTC bits are disabled
+bits, stored fault-code list and count (67 entities including the Close Program button). Unused DTC bits are disabled
 by default. Fault descriptions are attributes of the fault-code sensor. Stored
 DTCs are not represented as a claim that the fault is currently active.
 
@@ -66,9 +66,21 @@ Discovery is sent on broker connect and HA's `homeassistant/status` online messa
 No telemetry is replayed after a long outage: the publisher holds only the latest
 sample, marks the van offline after 5 seconds without frames, and each entity also
 expires after 10 seconds without a state packet. Closing the display disconnects
-MQTT and publishes offline. No command topics or ECM commands are provided.
+MQTT and publishes offline. The only command topic is the application Close Program button; no ECM commands are provided.
 
 The exact 1992 G2500 factory fuse-block diagram identifies 10 A ECM B as battery
 feed and 10 A ECM I as ignition feed. Clear Faults help now specifies ECM B, key
 OFF, at least 30 seconds. Source:
 https://charm.li/GMC/1992/G%202500%203%2F4%20Ton%20Van%20V8-350%205.7L/Repair%20and%20Diagnosis/Locations/Fuse%20and%20Fusible%20Link%20Locations/Fuse%20Block%20Details/
+
+
+### Closing without screen control
+
+Publish payload `PRESS` to `aldlai/g2500/command/close` with retain=false
+(QoS 1), or press the discovered Home Assistant **Close Program** button.
+The MQTT callback queues a normal application close on the Tk UI thread,
+which stops FTDI, drains/closes logging and disconnects MQTT. Retained close
+messages are ignored. The button follows application availability, independent
+of whether van data is fresh. Sensors require both application-online and
+fresh-stream availability. The app's last will marks the application offline.
+An older running version requires one manual restart to load this handler.

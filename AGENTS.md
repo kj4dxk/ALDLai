@@ -5,3 +5,5 @@
 - Active hardware work is FT232R through FTDI D2XX. Leave the existing COM reader unchanged unless requested.
 - Raw vehicle/USB captures remain local or on Synology in the ignored captures folder. Do not commit credentials, driver DLLs, executables, build outputs or Ghidra databases.
 - Run `python -m unittest discover -s tests -v` for relevant changes. Recording-dependent tests may skip when local captures are unavailable; report those skips.
+
+- Do not use screen/UI automation to close the dashboard. Publish non-retained PRESS to aldlai/g2500/command/close (QoS 1), or use the Home Assistant Close Program button. If the running version predates the handler, ask for one manual close; never force-kill it and risk the log.

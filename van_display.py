@@ -179,7 +179,7 @@ class VanDisplay:
         self.mqtt=None
         self.mqtt_error=''
         try:
-            self.mqtt=MQTTPublisher(MQTTConfig.load())
+            self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)))
         except (ImportError, ValueError, OSError):
             self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
         self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt), daemon=True)
@@ -349,6 +349,9 @@ class VanDisplay:
         while True:
             try:kind,value=self.messages.get_nowait()
             except queue.Empty:break
+            if kind=='close':
+                self.close()
+                return
             if kind=='status':self.status=value
             elif kind=='frame':
                 timestamp,snapshot,received=value

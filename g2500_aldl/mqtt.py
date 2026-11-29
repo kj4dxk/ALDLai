@@ -16,6 +16,9 @@ from .logging_io import documents_directory
 
 DEVICE_ID = 'aldlai_g2500'
 BASE = 'aldlai/g2500'
+CLOSE_TOPIC = BASE + '/command/close'
+CLOSE_PAYLOAD = 'PRESS'
+APP_AVAILABILITY = BASE + '/app/availability'
 SENSORS = (
     ('prom_id', 'PROMID Calibration ID', None, None),
     ('iac_steps', 'IAC Idle Air Control', 'steps', None),
@@ -93,8 +96,8 @@ def discovery_messages(config):
     def item(domain, key, name, template, **extra):
         payload = {'name': name, 'unique_id': f'{DEVICE_ID}_{key}',
                    'state_topic': f'{BASE}/state', 'value_template': template,
-                   'availability_topic': f'{BASE}/availability',
-                   'device': device, 'expire_after': 10, **extra}
+                   'availability': [{'topic': APP_AVAILABILITY}, {'topic': f'{BASE}/availability'}],
+                   'availability_mode': 'all', 'device': device, 'expire_after': 10, **extra}
         return f'{config.discovery_prefix}/{domain}/{DEVICE_ID}/{key}/config', payload
 
     result = []
@@ -120,23 +123,30 @@ def discovery_messages(config):
                        json_attributes_topic=f'{BASE}/state',
                        json_attributes_template='{{ {"fault_details": value_json.fault_details} | tojson }}'))
     result.append(item('sensor', 'fault_count', 'Stored Fault Count', '{{ value_json.fault_count }}'))
+    result.append((f'{config.discovery_prefix}/button/{DEVICE_ID}/close/config', {
+        'name': 'Close Program', 'unique_id': DEVICE_ID+'_close',
+        'device': device, 'command_topic': CLOSE_TOPIC, 'payload_press': CLOSE_PAYLOAD,
+        'availability_topic': APP_AVAILABILITY, 'qos': 1, 'retain': False,
+        'entity_category': 'config', 'message_expiry_interval': {'seconds': 10},
+    }))
     return result
 
 
 class MQTTPublisher:
     """One bounded latest-sample slot; MQTT retry/availability independent of USB."""
-    def __init__(self, config):
+    def __init__(self, config, on_close=None):
         from importlib import import_module
         mqtt = import_module('paho.mqtt.client')
         if not hasattr(mqtt, 'CallbackAPIVersion'):
             raise ImportError('MQTT requires paho-mqtt 2.x; use the project environment')
         self.config = config
+        self.on_close = on_close
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
                                   client_id=DEVICE_ID, protocol=mqtt.MQTTv5)
         self.client.connect_timeout = 4.0
         self.client.username_pw_set(config.username, config.password)
         if config.tls: self.client.tls_set()
-        self.client.will_set(f'{BASE}/availability', 'offline', qos=1, retain=True)
+        self.client.will_set(APP_AVAILABILITY, 'offline', qos=1, retain=True)
         self.client.max_queued_messages_set(100)
         self.client.reconnect_delay_set(1, 30)
         self.client.on_connect = self._on_connect
@@ -161,6 +171,8 @@ class MQTTPublisher:
             return
         self.error = ''
         client.subscribe(self.config.birth_topic, qos=1)
+        client.subscribe(CLOSE_TOPIC, qos=1)
+        client.publish(APP_AVAILABILITY,'online',qos=1,retain=True)
         self.discover.set()
         self.connected.set()
 
@@ -169,6 +181,10 @@ class MQTTPublisher:
         if not self.stop.is_set(): self.error = 'MQTT disconnected; retrying'
 
     def _on_message(self, client, userdata, message):
+        if (message.topic == CLOSE_TOPIC and message.payload == CLOSE_PAYLOAD.encode()
+                and not getattr(message, 'retain', False) and not self.stop.is_set()):
+            if self.on_close is not None: self.on_close()
+            return
         if message.topic == self.config.birth_topic and message.payload.decode(errors='replace') == self.config.birth_payload:
             self.discover.set()
 
@@ -214,6 +230,7 @@ class MQTTPublisher:
             try:
                 if self.connected.is_set():
                     self.client.publish(f'{BASE}/availability', 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
+                    self.client.publish(APP_AVAILABILITY, 'offline', qos=1, retain=True).wait_for_publish(timeout=2)
             except Exception:
                 pass
             self.client.disconnect()
