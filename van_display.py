@@ -102,7 +102,12 @@ def display_values(snapshot, latest=False):
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
         text = str(value) if spec == 'int' else format(value, spec)
-        values.append(text + (' '+unit if latest and unit else ''))
+        if latest and attribute == 'oxygen_voltage':
+            mixture = 'lean' if value < 0.45 else 'rich' if value > 0.45 else 'reference'
+            text = f'{value:.2f} V {mixture}'
+            values.append(text)
+        else:
+            values.append(text + (' '+unit if latest and unit else ''))
     values += [bool(snapshot.raw_fields[register] & (1 << bit))
                for register,bit,_,_ in FLAG_ROWS]
     values += [dtc_text(snapshot)]
@@ -246,7 +251,7 @@ class VanDisplay:
                           max(measure.measure(v) for v in SENSOR_NOMINALS))+14
         nominal_start=acronym_width+name_width
         start=nominal_start+nominal_width
-        value_width=max(80,measure.measure('255 counts')+14)
+        value_width=max(80,measure.measure('0.97 V rich')+14,measure.measure('255 counts')+14)
         columns=max(1,int((w-start)/value_width))
         value_width=(w-start)/columns
         boundaries=[0,acronym_width,nominal_start,start]+[start+value_width*i for i in range(1,columns+1)]
