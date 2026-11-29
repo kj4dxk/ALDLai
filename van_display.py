@@ -328,7 +328,16 @@ class VanDisplay:
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 nominal=(SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
-                if row[0]=='flag' and nominal in ('0','1'):
+                if row[0]=='flag' and row[1]=='MW2 DRP':
+                    # Either sampled state is expected for the brief reference check.
+                    radius=min(8,row_height*0.28)
+                    cy=yy+row_height/2
+                    for fraction,on in ((0.35,True),(0.65,False)):
+                        cx=nominal_start+nominal_width*fraction
+                        c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
+                                      fill=GREEN if on else '#000000',
+                                      outline=GREEN if on else '#ff3030',width=2)
+                elif row[0]=='flag' and nominal in ('0','1'):
                     radius=min(8,row_height*0.28)
                     cx=nominal_start+nominal_width/2
                     cy=yy+row_height/2
