@@ -186,7 +186,7 @@ class VanDisplay:
             pass
 
     def rows(self):
-        rows=[('section','DIAGNOSTIC STATUS'), ('dtc','DTC',''),
+        rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
         rows += [('data',name.replace('_',' '),full.replace('_',' ')) for name,full,_,_ in SENSORS]
         rows += [('section','STATUS FLAGS - filled green = 1; red ring = 0')]
