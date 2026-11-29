@@ -1,7 +1,6 @@
 format_version = 1
 
 [vehicle]
-owner = "Paul"
 year = 1992
 make = "GMC"
 model = "G2500 Vandura"

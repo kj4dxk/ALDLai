@@ -1,4 +1,4 @@
-"""ALDLai: display-only dashboard for Paul's G2500 and FT232R cable.
+"""ALDLai: display-only dashboard for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 and FT232R cable.
 Run: python van_display.py (or pythonw van_display.py). Close window to stop.
 """
 from collections import deque

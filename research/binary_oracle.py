@@ -5,7 +5,7 @@ import sys,struct,json,random
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from inspect_pe import b,pe,o,ns,sz,unpack
-# Optional portable development dependency location on Paul's machine.
+# Optional portable development dependency location on the local development machine.
 extra=Path(__file__).resolve().parents[2]/'ReverseEngineeringTools'/'python-oracle'
 if extra.exists(): sys.path.insert(0,str(extra))
 from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE

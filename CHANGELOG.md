@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026.11.28.2205
+
+- Identify the 1992 GMC G2500 Vandura, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
+- Keep the G2500 profile selected and preserve decoder behavior.
+
+Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+
 ## 2026.11.28.2204
 
 - Make versioning documentation self-contained and remove references to unrelated projects.
@@ -29,7 +36,7 @@ Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
 - Reuse the existing conversion, snapshot, framing, logging, display and MQTT paths.
 - Preserve an explicit WinALDL 1227747 compatibility mode and document conflicts with published A058.
 - Hide unavailable sensors, keep metadata with logs, and separate C1500 MQTT discovery and close topics.
-- Keep Paul's active A179 configuration unchanged.
+- Keep the active 1992 GMC G2500 Vandura 5.7L TBI / 700R4 A179 configuration unchanged.
 
 Validation: 58 tests run; 53 passed, 5 private-capture tests skipped. Numeric compatibility
 checked against 1,895 frames emulated through WinALDL's original 1227747 x86 decoder.

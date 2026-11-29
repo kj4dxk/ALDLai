@@ -1,17 +1,17 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2204**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2205**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
-**Vehicle support:** A179 for Paul's 1992 GMC G2500 5.7L TBI and
+**Vehicle support:** A179 for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 and
 A058 / ECM 1227747 / mask $42 for the 1991 GMC C1500 2WD 5.7L TBI / 700R4 application. The
 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile now has an implemented 20-byte
 decoder, checked against published stream definitions and WinALDL's original
 1227747 numeric decoder. His installed ECM/PROM and actual stream still need
 confirmation; implementation and simulated tests do not establish vehicle fit.
-Paul's 23-byte profile remains the default.
+The G2500 23-byte profile remains the default.
 
 ### 1. Install and download
 
@@ -34,7 +34,7 @@ py -3 -m venv .venv
 
 Close WinALDL and any other application using the cable before listing/opening
 it. Note the FT232R USB `serial_number` printed by the last command. The example
-serial belongs to Paul's cable; replace it with your own.
+serial belongs to the G2500 installation's cable; replace it with your own.
 
 ### 2. Create your local configuration
 
@@ -48,13 +48,13 @@ Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cab
 USB serial; retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
 Set `active_profile` to `profiles/1227747.toml` for a confirmed 1991 GMC C1500 2WD 5.7L TBI / 700R4 with ECM 1227747/$42,
-or `profiles/16146299.toml` for Paul's van. The C1500's profile uses `data_standard = "a058"`
+or `profiles/16146299.toml` for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The C1500's profile uses `data_standard = "a058"`
 and `frame_bytes = 20`. Keep the installed ECM/PROM verification fields truthful.
 
 Home Assistant is optional. To use it, put your own broker address and credentials
 in the `[mqtt]` section. To run without MQTT, remove the entire `[mqtt]` section;
 the dashboard reports an MQTT configuration error but display/logging continue.
-Keep this plaintext configuration private. Do not use Paul's broker or credentials.
+Keep this plaintext configuration private. Do not use another installation's broker or credentials.
 
 ### 3. Run a supported vehicle
 
@@ -81,7 +81,7 @@ it does not electronically clear the ECM.
 ### 1991 GMC C1500 vehicle verification
 
 Confirm the installed ECM service number and PROM/calibration identification,
-and identify the cable's chip and USB serial. Share those details with Paul before
+and identify the cable's chip and USB serial. Confirm those details before
 confirming decoded use on the C1500. Its implemented profile is
 [`config/profiles/1227747.toml`](config/profiles/1227747.toml).
 
@@ -112,7 +112,7 @@ flag/DTC, UART framing, logging, and MQTT functions. Definitions select the
 frame length, conversions, and labels. Use `DecoderConfig(data_standard="a058")`
 for published A058 decoding; `winaldl1227747` is a separate legacy compatibility
 mode. CLI decode, log, replay-uart and ftdi-capture accept `--standard a058`.
-The 1991 GMC C1500 uses `aldlai/c1500` MQTT topics and a separate discovered device; Paul
+The 1991 GMC C1500 uses `aldlai/c1500` MQTT topics and a separate discovered device; the G2500
 retains `aldlai/g2500` unchanged.
 
 ## Source and test data
@@ -192,17 +192,17 @@ An older running version requires one manual restart to load this handler.
 The active application config is now `Documents/ALDLai/config.toml`, with shared
 `[transport]` FT232R settings and `[mqtt]` credentials. `active_profile` selects a
 relative vehicle profile. Current selection remains `profiles/16146299.toml`
-for Paul. The application reads the selected vehicle identity, decoder TPS
+for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The application reads the selected vehicle identity, decoder TPS
 calibration, cable serial and baud rate from these TOML files. MQTT now reads
 the same TOML; the old `Documents/ALDLai-mqtt.json` is no longer the default.
 Its contents remain untouched as a legacy copy. Credentials stay local.
 
 `config/config.example.toml` is a placeholder-only source template. The two
 profiles in `config/profiles/` are also installed under Documents/ALDLai/profiles.
-`16146299.toml` is Paul's active 1992 G2500 profile (WinALDL decoder 16144288).
+`16146299.toml` is the active 1992 GMC G2500 Vandura 5.7L TBI / 700R4 profile (WinALDL decoder 16144288).
 `1227747.toml` records the 1991 GMC C1500 2WD 5.7L TBI and
 transmission 700R4 (owner-confirmed). The C1500's ECM is provisional pending label/PROM confirmation;
-his profile remains inactive on Paul's PC. Selecting it uses the shared decoder with
+this profile remains inactive on the G2500 installation. Selecting it uses the shared decoder with
 the 20-byte A058 definition and hides the three values absent from that stream.
 See [the 1227747 source audit](docs/1227747-Audit.md) for published/WinALDL disagreements.
 See `docs/Vehicles.txt`. Python 3.11 uses standard-library tomllib; Python 3.10

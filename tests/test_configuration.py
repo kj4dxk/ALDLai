@@ -8,7 +8,7 @@ from g2500_aldl.mqtt import MQTTConfig
 
 
 class ConfigurationTests(unittest.TestCase):
-    def test_toml_selects_paul_and_reads_shared_mqtt(self):
+    def test_toml_selects_g2500_and_reads_shared_mqtt(self):
         with tempfile.TemporaryDirectory() as directory:
             folder=Path(directory)
             source=Path(__file__).resolve().parents[1]/'config'
@@ -16,7 +16,7 @@ class ConfigurationTests(unittest.TestCase):
             path=folder/'config.toml'
             shutil.copyfile(source/'config.example.toml',path)
             active=AppConfig.load(path)
-            self.assertEqual(active.vehicle['owner'],'Paul')
+            self.assertEqual(active.vehicle['model'],'G2500 Vandura')
             self.assertEqual(active.ecu['service_number'],'16146299')
             self.assertEqual(active.decoder.tps_min_voltage,0.54)
             self.assertEqual(active.baudrate,4800)
