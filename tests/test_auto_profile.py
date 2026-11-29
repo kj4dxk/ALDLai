@@ -94,7 +94,9 @@ class AutoProfileTests(unittest.TestCase):
                     if events:return [events.pop(0)]
                     stop.set();return []
             profiles=[];frames=[]
-            with patch('van_display.D2XXReader',Reader):
+            from types import SimpleNamespace
+            with patch('van_display.D2XXReader',Reader),patch('van_display.D2XXAPI') as api:
+                api.return_value.list_devices.return_value=[SimpleNamespace(device_type=5,serial_number='TEST')]
                 worker=threading.Thread(target=receive,args=(stop,messages,loggers[0],publishers[0],settings))
                 worker.start();deadline=time.monotonic()+10
                 while worker.is_alive() or not messages.empty():

@@ -89,6 +89,7 @@ class ConnectionTests(unittest.TestCase):
                 ports=[[Port('COM3','USB','USB1',1027,24577)],[Port('COM12','USB','USB1',1027,24577)]]
                 logger=SimpleNamespace(submit=lambda *args:samples.append(args))
                 with patch('g2500_aldl.connections.available_ports',side_effect=ports),patch('g2500_aldl.serial_io.SerialReader',Reader),patch('van_display.D2XXReader',Reader),patch('van_display.D2XXAPI') as api,patch('van_display.select_ftdi_device',return_value=SimpleNamespace(serial_number='PINNED')) as select:
+                    api.return_value.list_devices.return_value=[SimpleNamespace(device_type=5,serial_number='PINNED')]
                     receive(stop,messages,logger,settings=cfg)
                 self.assertEqual(closed,[0,1]);self.assertEqual(stop.waits,[1])
                 self.assertTrue(all(c.frame_length==23 for c in opened))

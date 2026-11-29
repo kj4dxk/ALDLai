@@ -194,14 +194,23 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
             messages.put(('status', f'Connecting {settings.connection_label} / {baud} baud'))
             frame_length=None if settings.auto_profile else settings.decoder.frame_length
             if settings.backend=='com':
-                chosen=resolve_port(settings,available_ports())
+                ports=available_ports()
+                if not ports:
+                    raise OSError('NO COM PORTS — connect the serial adapter')
+                try:chosen=resolve_port(settings,ports)
+                except OSError as exc:
+                    raise OSError('SELECTED SERIAL ADAPTER MISSING — '+str(exc)) from exc
                 # Pin an identity learned from older configs for this session too.
                 from dataclasses import replace
                 if not settings.com_serial and not settings.com_hwid:settings=replace(settings,**chosen.settings())
                 connection=SerialReader(SerialConfig(chosen.device,baudrate=baud,frame_length=frame_length))
                 label=f'{chosen.device} / COM {baud}'
             else:
-                if pinned_serial is None:pinned_serial=select_ftdi_device(D2XXAPI().list_devices()).serial_number
+                devices=D2XXAPI().list_devices()
+                matches=[d for d in devices if d.device_type==5 and (pinned_serial is None or d.serial_number==pinned_serial)]
+                if not matches:
+                    raise OSError('NO FT232R USB ADAPTER — connect the selected cable')
+                if pinned_serial is None:pinned_serial=select_ftdi_device(devices).serial_number
                 connection=D2XXReader(D2XXConfig(pinned_serial,baudrate=baud,frame_length=frame_length))
                 label=f'FT232R {pinned_serial} / D2XX {baud}'
             with connection as reader:
@@ -253,7 +262,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
         except Exception as exc:
             if not stop.is_set():
                 messages.put(('connection',False))
-                messages.put(('status', f'DISCONNECTED / retrying in {delay}s: {exc}'))
+                messages.put(('status', f'SERIAL NOT CONNECTED: {exc} | retrying in {delay}s'))
                 stop.wait(delay)
                 delay=min(5,delay*2)
     messages.put(('stopped', None))
@@ -467,12 +476,7 @@ class VanDisplay:
     def paint(self):
         if getattr(self,'active_page','Dashboard')=='Gauges':
             from g2500_aldl.gauges import draw
-            status=self.status
-            if self.recorded_history is not None:
-                status='RECORDED '+self.recorded_history.timestamp(self.recorded_history.rows[-1])+' | waiting for live data'
-            elif self.last_frame is not None and self.link_connected:
-                age=time.monotonic()-self.last_frame
-                status=('LIVE' if age<=4 else 'NO FRESH DATA')+f' | last frame {age:.1f}s ago'
+            status=self.live_status_text()
             draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color())
             return
         c=self.canvas
@@ -618,12 +622,15 @@ class VanDisplay:
         flowing=self.link_connected and self.recorded_history is None and self.last_frame is not None and time.monotonic()-self.last_frame<=4
         return GREEN if flowing else O2_RICH
 
+    def live_status_text(self):
+        from g2500_aldl.live_status import live_status
+        return live_status(self.status,self.link_connected,self.last_frame,time.monotonic(),
+                           getattr(self.latest_snapshot,'rpm',None),
+                           self.recorded_history is not None)
+
     def paint_dashboard_header(self,w,size,title):
         self.canvas.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
-        status=self.status
-        if self.recorded_history is not None:
-            saved=self.recorded_history
-            status=f'RECORDED {saved.timestamp(saved.rows[-1])} | {saved.path.name} | waiting for live data'
+        status=self.live_status_text()
         age=''
         if self.last_frame is not None:
             elapsed=time.monotonic()-self.last_frame
@@ -634,7 +641,6 @@ class VanDisplay:
                 age+=f'  |  {hz:.2f} Hz'
             else:
                 age+='  |  -- Hz'
-            if elapsed>4:status='NO FRESH DATA - showing last received values'
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)),color=self.data_status_color())
         self.text(10,61,'Uptime '+uptime_text()+' | '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
 
