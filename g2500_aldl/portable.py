@@ -81,6 +81,9 @@ def smoke_test(output):
                 assert ui.config_view.year_list.winfo_class()=='Treeview'
                 assert ui.config_view.engine_list.winfo_class()=='Treeview'
                 report['touch_choices']=True
+                assert ui.window_icon is not None and len(ui.window_icon.handles)==2
+                assert ui.window_icon.error is None
+                report['native_window_icons']=True
                 ui.show_gauges();root.update_idletasks();ui.paint()
                 rendered=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
                 from .gauges import GAUGES

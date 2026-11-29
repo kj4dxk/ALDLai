@@ -14,3 +14,13 @@ The built-in image-generation tool was used; the exact prompt is in
 Exports only scale and center the original on transparent padding. The EXE embeds
 the ICO and the Tk window uses the same file. GM lettering identifies the supported
 vehicle family; this community project is not an official General Motors product.
+
+The runtime assigns DPI-sized icons directly to Tk's outer Windows HWND with
+`LoadImageW` and `WM_SETICON`. The original Tk class-icon path registered visibly
+blurred images at 150% display scaling even though the ICO contained exact
+24/48-pixel entries. Native window icons now use those entries directly and are
+refreshed when the window's DPI changes. Owned handles are released on replacement
+and shutdown. The regression test compares actual native icon pixels with the
+matching ICO resource, not just dimensions. Artwork and ICO contents are unchanged.
+API references: [LoadImage](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-loadimagew)
+and [WM_GETICON](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon).

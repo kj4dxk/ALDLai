@@ -264,9 +264,16 @@ class VanDisplay:
         from pathlib import Path
         icon=Path(__file__).resolve().parent/'assets'/'ALDLai.ico'
         self.icon_error=None
+        self.window_icon=None
         try:
-            if icon.is_file():self.root.iconbitmap(default=str(icon))
-        except tk.TclError as exc:self.icon_error=str(exc)
+            if icon.is_file():
+                self.root.iconbitmap(default=str(icon))
+                from g2500_aldl.windows_icon import install
+                previous=getattr(self.root,'aldlai_window_icon',None)
+                if previous is not None:previous.close()
+                self.window_icon=install(self.root,icon)
+                self.root.aldlai_window_icon=self.window_icon
+        except (tk.TclError,OSError) as exc:self.icon_error=str(exc)
         self.setup_only=setup_only
         self.resume_offline=offline
         self.offline=offline or setup_only
