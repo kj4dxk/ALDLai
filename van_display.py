@@ -20,6 +20,7 @@ from g2500_aldl.configuration import AppConfig
 from g2500_aldl.display_labels import short_label,full_label
 from g2500_aldl.uptime import uptime_text
 from g2500_aldl.storage import application_directory
+from g2500_aldl.fuel_trim import correction_text
 
 # Vehicle and cable selection come from config.toml beside the EXE.
 BACKGROUND = '#050909'
@@ -47,14 +48,14 @@ SENSORS = (
     ('SCALED_TPS', 'ECM-scaled Throttle Position', 'scaled_tps_percent', '.1f'),
 )
 
-SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
-                'V','V','events','counts','counts','V','RPM','%')
+SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','%',
+                'V','V','events','%','counts','V','RPM','%')
 
 # Values only; conditions and sources are in docs/Nominal-References.txt.
 # Blank means no defensible single reference (calibration/counter/state dependent).
 SENSOR_NOMINALS = ('', '5-30 steps', '196-222 °F', '0 MPH', '101.325 kPa',
-                   '525 RPM', '0 %', '128 counts', '0.450 V', '13.8-14.2 V',
-                   '', '128 counts', '', '', '525 RPM', '0 %')
+                   '525 RPM', '0 %', '0 %', '0.450 V', '13.8-14.2 V',
+                   '', '0 %', '', '', '525 RPM', '0 %')
 FLAG_NOMINALS = ('0', '', '', '0', '0', '0', '', '1',
                  '0', '', '0', '', '', '', '1', '',
                  '', '', '', '0', '1', '', '', '1')
@@ -156,6 +157,8 @@ def display_values(snapshot, latest=False):
         from g2500_aldl.legacy import sensor_unit
         values=[]
         for name,value in snapshot.sensors.items():
+            if name in ('INT','BLM'):
+                values.append(correction_text(value));continue
             unit=sensor_unit(snapshot.data_standard,name)
             text='—' if value is None else str(value) if isinstance(value,int) else f'{value:.3f}'
             if value is not None and latest:
@@ -166,6 +169,8 @@ def display_values(snapshot, latest=False):
     values = []
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
+        if attribute in ('integrator','block_learn'):
+            values.append(correction_text(value));continue
         if value is None:
             values.append('\u2014');continue
         text = str(value) if spec == 'int' else format(value, spec)

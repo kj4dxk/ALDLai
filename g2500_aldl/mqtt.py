@@ -15,6 +15,7 @@ from .decoder import decode_frame, DecoderConfig
 from .a179 import DTC_LABELS
 from .logging_io import documents_directory
 from .uptime import uptime_seconds
+from .fuel_trim import correction_percent
 
 UPTIME_INTERVAL=5
 
@@ -34,11 +35,11 @@ SENSORS = (
     ('map_kpa', 'MAP Manifold Absolute Pressure', 'kPa', 'pressure'),
     ('rpm', 'RPM Engine Speed', 'RPM', None),
     ('tps_percent', 'TPS Throttle Position', '%', None),
-    ('integrator', 'INT Short-term Fuel Trim', 'counts', None),
+    ('integrator', 'INT Short-term Fuel Correction', '%', None),
     ('oxygen_voltage', 'O2 Oxygen Sensor', 'V', 'voltage'),
     ('battery_voltage', 'VOLT System Voltage', 'V', 'voltage'),
     ('knock_count', 'KNOCK CNT Knock Counter', 'events', None),
-    ('block_learn', 'BLM Learned Fuel Trim', 'counts', None),
+    ('block_learn', 'BLM Learned Fuel Correction', '%', None),
     ('oxygen_cross_count', 'O2 CNT Cross Counter', 'counts', None),
     ('switch_voltage', 'FP Fuel Pump Switch Voltage', 'V', 'voltage'),
     ('idle_rpm', 'IDLE RPM Idle Speed Target', 'RPM', None),
@@ -93,9 +94,13 @@ def snapshot_packet(snapshot):
     if legacy:
         from .legacy import key
         packet={key(name):round(value,4) if value is not None else None for name,value in snapshot.sensors.items()}
+        for name in ('INT','BLM'):
+            if key(name) in packet:packet[key(name)]=correction_percent(snapshot.sensors[name])
     else:
         packet = {key: round(getattr(snapshot, key), 4) for key, *_ in SENSORS
                   if getattr(snapshot,key) is not None}
+        for name in ('integrator','block_learn'):
+            if name in packet:packet[name]=round(correction_percent(getattr(snapshot,name)),4)
     packet['received_at'] = datetime.now(timezone.utc).isoformat()
     packet['flags'] = {flag_key(f.register,f.bit): int(f.set) for f in snapshot.flags}
     packet['dtc'] = {(f'{register.lower()}_{bit}_{int(label.split()[0])}' if legacy else str(int(label.split()[0]))):
@@ -138,7 +143,7 @@ def discovery_messages(config, decoder_config=None):
     result = []
     sensors=SENSORS
     if legacy:
-        sensors=tuple((key(n),NAMES.get(n,(n,''))[0],sensor_unit(decoder_config.data_standard,n),None) for n in p['sensors'])
+        sensors=tuple((key(n),NAMES.get(n,(n,''))[0],('%' if n in ('INT','BLM') else sensor_unit(decoder_config.data_standard,n)),None) for n in p['sensors'])
     for key, name, unit, device_class in sensors:
         if c1500 and key in ('switch_voltage','idle_rpm','scaled_tps_percent'):continue
         extra = {}

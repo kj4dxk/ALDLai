@@ -63,3 +63,8 @@ pressure. These are measurements, not tune tables. Only running-engine samples
 within the displayed axes are included, including open-loop operation. Separate
 files for decoder/PROM/metric prevent mixing calibrations. Inverted cells are
 receiving new samples. Drag the grid or use the scrollbars to see all cells.
+
+INT and BLM are displayed and published as fuel correction percentages:
+(counts / 128 - 1) * 100, with nominal 0%. Event counters remain counts.
+WinALDL logs and saved map accumulators retain original counts; loaded maps
+are converted for display so existing observations remain compatible.

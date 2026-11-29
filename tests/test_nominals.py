@@ -20,7 +20,7 @@ class NominalTests(unittest.TestCase):
                 self.assertEqual(refs['SPEED'],'0 MPH')
                 self.assertEqual(refs.get('O2',refs.get('O2AVG')),'0.450 V')
                 self.assertEqual(refs['PROMID'],'')
-                if 'BLM' in refs:self.assertEqual(refs['BLM'],'128 counts')
+                if 'BLM' in refs:self.assertEqual(refs['BLM'],'0 %')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_4'),{})['Coolant Temp'],'')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_1'),{})['BPW'],'')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_3'),{})['BPW'],'')

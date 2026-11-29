@@ -1,5 +1,6 @@
 """Display-only dials fed by the existing decoded snapshot, never a USB reader."""
 import math
+from .fuel_trim import correction_percent
 
 # Display scales, not diagnostic limits. Both decoder paths use these same dials.
 GAUGES=(
@@ -11,8 +12,8 @@ GAUGES=(
     ('O2','Oxygen Sensor','V','oxygen_voltage',0,1,3),
     ('VOLT','Battery / System Voltage','V','battery_voltage',0,18,1),
     ('IAC','Idle Air Control','steps','iac_steps',0,255,0),
-    ('BLM','Block Learn Multiplier','counts','block_learn',0,255,0),
-    ('INT','Integrator','counts','integrator',0,255,0),
+    ('BLM','Learned Fuel Correction','%','block_learn',-100,100,1),
+    ('INT','Short-term Fuel Correction','%','integrator',-100,100,1),
 )
 NATIVE={'RPM':('RPM',),'MPH':('SPEED',),'CT':('Coolant Temp',),
         'TPS':('TPS',),'MAP':('MAP',),'O2':('O2','O2AVG'),
@@ -27,7 +28,8 @@ def readings(snapshot):
             if hasattr(snapshot,'sensors'):
                 value=next((snapshot.sensors[n] for n in NATIVE[acronym] if snapshot.sensors.get(n) is not None),None)
             else:value=getattr(snapshot,attribute,None)
-        values[acronym]=value if isinstance(value,(int,float)) and math.isfinite(value) else None
+        value=value if isinstance(value,(int,float)) and math.isfinite(value) else None
+        values[acronym]=correction_percent(value) if acronym in ('INT','BLM') else value
     return values
 
 def draw(canvas,snapshot,status,status_color='#aaaaaa'):
@@ -60,6 +62,8 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa'):
         canvas.create_oval(cx-4,cy-4,cx+4,cy+4,fill=color if value is not None else '#888888',outline='')
         canvas.create_text(cx-radius*.75,cy+radius*.78,text=f'{low:g}',fill='#aaaaaa',font=('Consolas',-max(8,font-2)))
         canvas.create_text(cx+radius*.75,cy+radius*.78,text=f'{high:g}',fill='#aaaaaa',font=('Consolas',-max(8,font-2)))
+        if acronym in ('INT','BLM'):
+            canvas.create_text(cx,cy+radius*.55,text='Nominal 0 %',fill='#ffffff',font=('Consolas',-max(8,font-2)))
         inset_y=y+ch*.86;inset_h=max(14,ch*.18)
         canvas.create_rectangle(x+cw*.15,inset_y-inset_h/2,x+cw*.85,inset_y+inset_h/2,fill='#050909',outline='#004080')
         number='—' if value is None else f'{value:.{precision}f}'

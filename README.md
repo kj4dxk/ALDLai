@@ -431,3 +431,8 @@ file beside the EXE, restored at startup, and updated during live reception.
 Decoder/PROM identities stay separate. Blank cells have no samples. Recording
 playback is not accumulated again. Logs and config.toml now share the EXE folder;
 source runs use the project folder. Keep the EXE and its data together when moving it.
+
+INT and BLM are displayed and published as fuel correction percentages:
+(counts / 128 - 1) * 100, with nominal 0%. Event counters remain counts.
+WinALDL logs and saved map accumulators retain original counts; loaded maps
+are converted for display so existing observations remain compatible.

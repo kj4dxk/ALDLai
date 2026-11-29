@@ -70,6 +70,9 @@ class MapTests(unittest.TestCase):
             try:
                 view=MapView(root,store);view.pack();root.update_idletasks()
                 store.observe(sample(),time.monotonic());view.refresh()
+                labels=[view.canvas.itemcget(i,'text') for i in view.canvas.find_all() if view.canvas.type(i)=='text']
+                self.assertIn('-14.1%',labels)
+                self.assertIn('nominal 0 %',view.info.cget('text'))
                 colors=[view.canvas.itemcget(i,'fill') for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle']
                 self.assertEqual(colors.count('#39ff14'),1)
                 with patch('g2500_aldl.map_view.time.monotonic',return_value=time.monotonic()+3):view.refresh()

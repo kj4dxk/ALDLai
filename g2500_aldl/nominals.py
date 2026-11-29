@@ -8,7 +8,7 @@ from .logging_io import SENSOR_NAMES
 
 SHARED={
     'SPEED':'0 MPH','MAP':'101.325 kPa','TPS':'0 %','Scaled TPS':'0 %',
-    'INT':'128 counts','BLM':'128 counts','O2':'0.450 V','O2AVG':'0.450 V',
+    'INT':'0 %','BLM':'0 %','O2':'0.450 V','O2AVG':'0.450 V',
     'Battery Voltage':'13.5-14.5 V','BAT':'13.5-14.5 V',
     'BAT (Not in 10k mode)':'13.5-14.5 V',
     'EGRDC':'0 %','EGR':'0 %','Knock Retard (Not in 10k mode)':'0 °',
