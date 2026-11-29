@@ -101,6 +101,18 @@ FLAG_ROWS = (
     ('MCU2IO',7,'MCU2IO NO AC','No air-conditioning request'),
 )
 
+class ReferencePulseAverage:
+    """Sample-count percentage over an elapsed-time window, not a pulse rate."""
+    def __init__(self):
+        self.samples=deque()
+
+    def add(self, received, is_set):
+        self.samples.append((received,bool(is_set)))
+        while self.samples and received-self.samples[0][0]>60:
+            self.samples.popleft()
+        return 100.0*sum(value for _,value in self.samples)/len(self.samples)
+
+
 def flag_relevance(snapshot):
     """Display-only applicability; never modify/log a different bit value.
 
@@ -203,6 +215,7 @@ class VanDisplay:
         self.messages = queue.Queue()
         self.status = 'Starting FT232R direct USB connection...'
         self.last_frame = None
+        self.drp_average = ReferencePulseAverage()
         self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
         self.frame_count = 0
         self.latest_o2_voltage = None
@@ -253,8 +266,11 @@ class VanDisplay:
             if name=='O2':
                 rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
-        rows += [('flag',short,full,len(SENSORS)+i)
-                 for i,(_,_,short,full) in enumerate(FLAG_ROWS) if i!=rich_index]
+        for i,(_,_,short,full) in enumerate(FLAG_ROWS):
+            if i==rich_index:continue
+            rows.append(('flag',short,full,len(SENSORS)+i))
+            if short=='MW2 DRP':
+                rows.append(('derived','DRP 60S','Reference pulse set - last 60 seconds',-1))
         return rows
 
     def paint(self):
@@ -289,9 +305,9 @@ class VanDisplay:
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
         self.text(10,61,'Newest at left; older at right.  |  '+(self.mqtt.status() if self.mqtt else self.mqtt_error),w-20,('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
-        acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag'))+14
+        acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag','derived'))+14
         name_measure=tkfont.Font(font=name_font)
-        name_width=max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag'))+14
+        name_width=max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag','derived'))+14
         nominal_width=max(measure.measure('NOMINAL'),
                           max(measure.measure(v) for v in SENSOR_NOMINALS))+14
         nominal_start=acronym_width+name_width
@@ -327,7 +343,7 @@ class VanDisplay:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
-                nominal=(SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
+                nominal='46.7-100 %' if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
                 if row[0]=='flag' and row[1]=='MW2 DRP':
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
@@ -348,7 +364,7 @@ class VanDisplay:
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(min(columns,len(self.history))):
-                    value=self.history[j][2 if j==0 else 1][value_row]
+                    value=(f'{self.history[j][4]:.1f}'+(' %' if j==0 else '')) if row[0]=='derived' else self.history[j][2 if j==0 else 1][value_row]
                     if row[0]=='flag':
                         radius=min(8,row_height*0.28)
                         cx=start+(j+0.5)*value_width
@@ -410,7 +426,8 @@ class VanDisplay:
                 timestamp,snapshot,received=value
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
-                                         flag_relevance(snapshot)))
+                                         flag_relevance(snapshot),
+                                         self.drp_average.add(received,bool(snapshot.raw_fields['MW2'] & 4))))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()

@@ -31,3 +31,20 @@ class ApplicabilityTests(unittest.TestCase):
         self.assertFalse(flags[('MWAF1',6)])
         self.assertTrue(flags[('MWAF1',2)])
         self.assertTrue(flags[('MW2',4)])
+
+
+class ReferenceAverageTests(unittest.TestCase):
+    def test_percentage_uses_sample_count_and_sixty_second_cutoff(self):
+        from van_display import ReferencePulseAverage
+        average=ReferencePulseAverage()
+        self.assertEqual(average.add(0, True),100)
+        self.assertEqual(average.add(1, False),50)
+        self.assertAlmostEqual(average.add(60, True),200/3)
+        self.assertAlmostEqual(average.add(60.1, False),100/3)
+        self.assertEqual(average.add(125,True),100)
+
+    def test_all_67_set_samples_are_100_percent(self):
+        from van_display import ReferencePulseAverage
+        average=ReferencePulseAverage()
+        for i in range(67): result=average.add(i*.5,True)
+        self.assertEqual(result,100)
