@@ -131,4 +131,4 @@ class AppConfig:
     @property
     def title(self):
         v = self.vehicle
-        return f"{v['year']} {v['make']} {v['model']}  |  {v['engine']}  |  ALDLai"
+        return f"{v['year']} {v['make']} {v['model']}  |  {v['engine']}"

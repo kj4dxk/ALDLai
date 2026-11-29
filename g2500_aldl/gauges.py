@@ -30,13 +30,13 @@ def readings(snapshot):
         values[acronym]=value if isinstance(value,(int,float)) and math.isfinite(value) else None
     return values
 
-def draw(canvas,snapshot,status):
+def draw(canvas,snapshot,status,status_color='#aaaaaa'):
     """Fit all ten gauges to the available area; numeric insets retain overflow."""
     canvas.delete('all')
     w,h=canvas.winfo_width(),canvas.winfo_height()
     if w<100 or h<100:return
     canvas.create_text(14,18,text='Gauges',anchor='w',fill='#ffffff',font=('Segoe UI',-22,'bold'))
-    canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill='#aaaaaa',font=('Consolas',-11))
+    canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill=status_color,font=('Consolas',-11))
     columns=2 if w<1000 else 5
     rows=math.ceil(len(GAUGES)/columns)
     top=76;gap=8;cw=(w-gap*(columns+1))/columns;ch=(h-top-gap*(rows+1))/rows

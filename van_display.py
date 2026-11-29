@@ -472,7 +472,7 @@ class VanDisplay:
             elif self.last_frame is not None and self.link_connected:
                 age=time.monotonic()-self.last_frame
                 status=('LIVE' if age<=4 else 'NO FRESH DATA')+f' | last frame {age:.1f}s ago'
-            draw(self.canvas,self.latest_snapshot,status)
+            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color())
             return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()
@@ -611,6 +611,10 @@ class VanDisplay:
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
                               font=('Consolas',-max(self.touch_target*14//48,size-2)))
 
+    def data_status_color(self):
+        flowing=self.link_connected and self.recorded_history is None and self.last_frame is not None and time.monotonic()-self.last_frame<=4
+        return GREEN if flowing else O2_RICH
+
     def paint_dashboard_header(self,w,size,title):
         self.canvas.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
         status=self.status
@@ -628,8 +632,8 @@ class VanDisplay:
             else:
                 age+='  |  -- Hz'
             if elapsed>4:status='NO FRESH DATA - showing last received values'
-        self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
-        self.text(10,61,'Newest at left; older at right.  |  '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
+        self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)),color=self.data_status_color())
+        self.text(10,61,(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
 
     def text(self,x,y,text,width,font,color=GREEN):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)
