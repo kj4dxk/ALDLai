@@ -20,3 +20,7 @@ Raw van recordings, installers, DLLs, distributions and Ghidra databases remain 
 Earlier versions remain in the existing Synology archives. Git history begins with the current 0.3.0 source snapshot; earlier commit history has not been fabricated. Future source changes will be committed here.
 
 This repository is private. No new redistribution license is asserted for WinALDL-derived material.
+
+## Display-only van dashboard
+
+Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows all 23 raw fields, 16 converted sensor values and two status rows. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. The display does not log or transmit ECM commands.
