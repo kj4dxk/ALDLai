@@ -12,6 +12,7 @@ from tkinter import messagebox
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
 from g2500_aldl.logging_io import WinALDLLogger
+from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 
 SERIAL = 'FTVMY5QN'
 BACKGROUND = '#050909'
@@ -108,7 +109,7 @@ def display_values(snapshot, latest=False):
     return values
 
 
-def receive(stop, messages, logger):
+def receive(stop, messages, logger, mqtt=None):
     """Own the FTDI handle on one worker thread; always close on exit/retry."""
     while not stop.is_set():
         try:
@@ -123,6 +124,7 @@ def receive(stop, messages, logger):
                             snapshot = decode_frame(event.payload)
                             received=time.monotonic()
                             logger.submit(snapshot,received)
+                            if mqtt is not None: mqtt.submit(snapshot,received)
                             messages.put(('frame', (datetime.now().strftime('%H:%M:%S'), snapshot, received)))
                         else:
                             messages.put(('status', f'Waiting for sync: {event.error}'))
@@ -159,7 +161,13 @@ class VanDisplay:
         self.frame_count = 0
         self.closing = False
         self.logger=WinALDLLogger()
-        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger), daemon=True)
+        self.mqtt=None
+        self.mqtt_error=''
+        try:
+            self.mqtt=MQTTPublisher(MQTTConfig.load())
+        except (ImportError, ValueError, OSError):
+            self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
+        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -224,7 +232,7 @@ class VanDisplay:
                 age+='  |  -- Hz'
             if elapsed>4:status='NO FRESH DATA - showing last received values'
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
-        c.create_text(10,61,text='Newest at left; older readings march to the right.  Close window to disconnect.',anchor='w',fill=GREEN,font=('Consolas',-max(8,size-2)))
+        self.text(10,61,'Newest at left; older at right.  |  '+(self.mqtt.status() if self.mqtt else self.mqtt_error),w-20,('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
         acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag'))+14
         name_measure=tkfont.Font(font=name_font)
@@ -328,9 +336,10 @@ class VanDisplay:
             'This FT232R / 160-baud connection has no supported electronic '
             'clear-code command. This button does not erase ECM memory.\n\n'
             '1. Stop the engine and turn the ignition OFF.\n'
-            '2. Remove the ECM memory-power fuse for at least 10 seconds. '
-            'Identify the correct fuse from the van fuse-panel diagram; '
-            'an ignition-only ECM fuse may not clear memory.\n'
+            '2. Remove the 10 A ECM B fuse (constant battery / memory power) '
+            'for at least 30 seconds. The 10 A ECM I fuse is ignition power; '
+            'removing ECM I alone does not disconnect the memory feed. '
+            'GM labels these ECM B and ECM I, not ECM A.\n'
             '3. Reinstall the fuse, restart, and watch the DTC row for codes '
             'that return. Allow a normal warm-up and appropriate operating conditions.\n\n'
             'GM explicitly describes stored codes remaining after the light goes out '
@@ -342,13 +351,14 @@ class VanDisplay:
     def close(self):
         if self.closing:return
         self.closing=True;self.stop.set();self.status='Disconnecting FT232R...';self.paint()
+        if self.mqtt is not None: self.mqtt.request_close()
         self.await_close()
 
     def await_close(self):
         if self.worker.is_alive():self.root.after(50,self.await_close)
         else:
             self.logger.request_close()
-            if self.logger.done.is_set():
+            if self.logger.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
                 self.root.destroy()
             else:
                 self.status='Saving and closing log file...'

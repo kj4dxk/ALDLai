@@ -18,3 +18,6 @@ captures/
 .env.*
 sha256-manifest.json
 test-results.txt
+
+ALDLai-mqtt.json
+*mqtt-credentials*.json

@@ -37,3 +37,38 @@ The dashboard automatically logs into the Windows personal Documents folder unde
 Closing the window stops USB reception, drains the log queue, closes the file and releases the USB handle. If Documents remains unavailable during shutdown, pending rows are written to `ALDLai-recovery` under the local temporary directory. The queue is bounded at 10,000 pending frames; overflow and unrecoverable storage failures are explicitly reported, not silently treated as saved. Abrupt process termination, total storage failure or a permanently hung OS I/O call cannot guarantee recovery. Raw records remain local and are not committed to GitHub.
 
 The top-right **Clear Faults** button displays the manual ECM memory-power reset procedure. No verified electronic erase command is available for this 160-baud connection; the button does not transmit, hide codes or claim to reset the ECM. Code status continues to reflect received frames. The procedure is based on the adjacent-year G-van factory manual: https://charm.li/GMC/1991/G%201500%201%2F2%20Ton%20Van%20V8-350%205.7L/Repair%20and%20Diagnosis/Powertrain%20Management/Computers%20and%20Control%20Systems/Testing%20and%20Inspection/Reading%20and%20Clearing%20Diagnostic%20Trouble%20Codes/Accessing%20and%20Reading%20Diagnostic%20Trouble%20Codes/
+
+
+### Home Assistant MQTT
+
+Run `launch_display.pyw` to use the project-local `.venv` Python environment.
+Install dependencies there with `.venv\Scripts\python.exe -m pip install -e ".[mqtt]"`.
+The separate `g2500_aldl/mqtt.py` module accepts decoded core `Snapshot` objects
+through `submit()`. The dashboard feeds the same stream used for display/logging;
+it never opens a second FTDI connection. Broker failures do not stop the van display
+or logging. The display shows MQTT connection/publish status.
+
+Credentials are read from the plaintext Windows Documents file `ALDLai-mqtt.json`.
+It contains host `pdeffenb.homeip.net`, port `1883`, username, password, discovery
+prefix, HA birth topic/payload, and optional TLS. The actual credential file stays
+outside this repository and must never be committed. `docs/mqtt.example.json`
+is a placeholder-only example. No IP fallback or DNS override is used.
+
+Retained discovery: `homeassistant/<sensor|binary_sensor>/aldlai_g2500/<key>/config`.
+JSON snapshots: `aldlai/g2500/state` (non-retained, one packet per received sample).
+Availability: `aldlai/g2500/availability` (retained, with an offline last will).
+The device is ALDLai GMC G2500: 16 sensor readings, 24 status bits, 24 stored DTC
+bits, stored fault-code list and count (66 entities). Unused DTC bits are disabled
+by default. Fault descriptions are attributes of the fault-code sensor. Stored
+DTCs are not represented as a claim that the fault is currently active.
+
+Discovery is sent on broker connect and HA's `homeassistant/status` online message.
+No telemetry is replayed after a long outage: the publisher holds only the latest
+sample, marks the van offline after 5 seconds without frames, and each entity also
+expires after 10 seconds without a state packet. Closing the display disconnects
+MQTT and publishes offline. No command topics or ECM commands are provided.
+
+The exact 1992 G2500 factory fuse-block diagram identifies 10 A ECM B as battery
+feed and 10 A ECM I as ignition feed. Clear Faults help now specifies ECM B, key
+OFF, at least 30 seconds. Source:
+https://charm.li/GMC/1992/G%202500%203%2F4%20Ton%20Van%20V8-350%205.7L/Repair%20and%20Diagnosis/Locations/Fuse%20and%20Fusible%20Link%20Locations/Fuse%20Block%20Details/
