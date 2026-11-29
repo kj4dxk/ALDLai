@@ -1,6 +1,6 @@
 # ALDLai project instructions
 
-- Keep this repository private under kj4dxk/ALDLai. Do not add collaborators or change visibility without explicit user instructions.
+- This repository is public under kj4dxk/ALDLai at the owner's explicit request. Keep credentials and raw captures out of Git. Do not add collaborators without explicit user instructions.
 - Commit source changes here; use version tags for concrete releases. Do not invent historical commits.
 - Active hardware work is FT232R through FTDI D2XX. Leave the existing COM reader unchanged unless requested.
 - Raw vehicle/USB captures remain local or on Synology in the ignored captures folder. Do not commit credentials, driver DLLs, executables, build outputs or Ghidra databases.

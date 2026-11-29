@@ -4,13 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "g2500-aldl-core"
-version = "0.3.0"
+dynamic = ["version"]
 description = "WinALDL 16144288 payload decoder for a 1992 GMC G2500 5.7L TBI"
 requires-python = ">=3.10"
 dependencies = ["tomli>=2; python_version < '3.11'"]
 
 [tool.setuptools.packages.find]
 include = ["g2500_aldl*"]
+
+[tool.setuptools.dynamic]
+version = {file = "g2500_aldl/version.txt"}
+
+[tool.setuptools.package-data]
+g2500_aldl = ["version.txt"]
 
 [project.optional-dependencies]
 serial = ["pyserial>=3.5,<4"]

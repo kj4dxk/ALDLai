@@ -10,7 +10,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import messagebox
 
-from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
+from g2500_aldl import D2XXConfig, D2XXReader, decode_frame, __version__
 from g2500_aldl.logging_io import WinALDLLogger
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
@@ -188,7 +188,7 @@ class VanDisplay:
     def __init__(self, root):
         self.root = root
         self.settings = AppConfig.load()
-        self.root.title(self.settings.title+' - FT232R')
+        self.root.title(self.settings.title+' - FT232R - '+__version__)
         self.root.configure(bg=BACKGROUND)
         # Use the primary monitor's usable area, keeping the taskbar accessible.
         x, y, width, height = self.work_area()

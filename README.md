@@ -1,7 +1,17 @@
 # ALDLai
 
-Private source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **0.3.0**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
+Current version: **2026.11.28.2053**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+
+## Releases
+
+Download the source ZIP and checksum from [GitHub Releases](https://github.com/kj4dxk/ALDLai/releases/latest).
+Versions follow APRSIS64 / APRSERJ64: **YYYY.MM.DD.HHmm**, Eastern time.
+See [versioning](docs/Versioning.md) and [release notes](CHANGELOG.md).
+Releases contain Python source, not a compiled executable. Install Python 3.10+
+and the FTDI D2XX driver, then run `python -m pip install ".[mqtt]"` followed
+by `pythonw van_display.py`. Set your cable serial and MQTT settings in your own
+Documents/ALDLai/config.toml using the examples in `config/`.
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -19,7 +29,7 @@ Raw van recordings, installers, DLLs, distributions and Ghidra databases remain 
 
 Earlier versions remain in the existing Synology archives. Git history begins with the current 0.3.0 source snapshot; earlier commit history has not been fabricated. Future source changes will be committed here.
 
-This repository is private. No new redistribution license is asserted for WinALDL-derived material.
+This repository is public. No new redistribution license is asserted for WinALDL-derived material; existing provenance and attribution remain in the source.
 
 ## Display-only van dashboard
 

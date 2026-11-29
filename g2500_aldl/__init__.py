@@ -2,7 +2,8 @@
 from .decoder import (DecoderConfig, Flag, Snapshot, TroubleCode, decode_frame,
                       coolant_temperature, PROFILE, EXPECTED_ECM, EXPECTED_MASK,
                       FRAME_LENGTH, VEHICLE_VIN)
-__version__ = '0.3.0'
+from importlib.resources import files as _resource_files
+__version__ = _resource_files(__package__).joinpath('version.txt').read_text(encoding='utf-8').strip()
 from .transport import UARTFrameDecoder, FrameEvent
 from .serial_io import SerialConfig, SerialReader
 from .logs import LogRow, LogValidation, read_winaldl_log, validate_winaldl_log

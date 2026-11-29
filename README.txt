@@ -1,4 +1,4 @@
-G2500 ALDL Python library 0.3.0 - FT232R direct USB
+G2500 ALDL Python library 2026.11.28.2053 - FT232R direct USB
 ================================================
 
 This release focuses ONLY on FT232R access through FTDI's D2XX API.
@@ -68,7 +68,7 @@ Run the tests:
 
 Optional package installation:
 
-    python -m pip install dist/g2500_aldl_core-0.3.0-py3-none-any.whl
+    python -m pip install ".[mqtt]"
 
 No pySerial installation is required for these FT232R commands. It remains an
 optional dependency only for the existing COM functionality, which is unchanged.
