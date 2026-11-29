@@ -23,8 +23,15 @@ This repository is private. No new redistribution license is asserted for WinALD
 
 ## Display-only van dashboard
 
-Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows 16 decoded sensor values, 24 individual status flags and diagnostic-code status. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. The display does not log or transmit ECM commands.
+Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows 16 decoded sensor values, 24 individual status flags and diagnostic-code status. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. Logging starts automatically; no ECM commands are transmitted.
 
 The display shows only decoded data: 16 sensor rows, all 24 individual operating flags, and set trouble codes. Full-name labels use a font 25% smaller than the numeric font. Units appear only in the newest reading column.
 
 Status flags are displayed as filled green circles for 1 and red rings with black centers for 0, across all history columns. Labels use spaces instead of underscores.
+
+
+## Default WinALDL-compatible logging
+
+The dashboard automatically logs into the Windows personal Documents folder under `WinALDL`, using `YYYYMMDD_HHMMSS_LOG.txt` and the original tab-separated RAW/SENSOR/flag/error schema (US units). Filename collisions advance the filename timestamp to the next unused second; existing files are never overwritten. Each complete valid frame is flushed and fsynced. An independent writer thread keeps file errors off the display/USB thread; unconfirmed rows stay queued for retry and partial rows are rolled back. The footer shows the file, save count, queue, and errors.
+
+Closing the window stops USB reception, drains the log queue, closes the file and releases the USB handle. If Documents remains unavailable during shutdown, pending rows are written to `ALDLai-recovery` under the local temporary directory. The queue is bounded at 10,000 pending frames; overflow and unrecoverable storage failures are explicitly reported, not silently treated as saved. Abrupt process termination, total storage failure or a permanently hung OS I/O call cannot guarantee recovery. Raw records remain local and are not committed to GitHub.

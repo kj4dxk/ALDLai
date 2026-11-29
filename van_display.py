@@ -10,6 +10,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
+from g2500_aldl.logging_io import WinALDLLogger
 
 SERIAL = 'FTVMY5QN'
 BACKGROUND = '#050909'
@@ -77,7 +78,7 @@ def display_values(snapshot, latest=False):
     return values
 
 
-def receive(stop, messages):
+def receive(stop, messages, logger):
     """Own the FTDI handle on one worker thread; always close on exit/retry."""
     while not stop.is_set():
         try:
@@ -90,7 +91,9 @@ def receive(stop, messages):
                             break
                         if event.valid:
                             snapshot = decode_frame(event.payload)
-                            messages.put(('frame', (datetime.now().strftime('%H:%M:%S'), snapshot, time.monotonic())))
+                            received=time.monotonic()
+                            logger.submit(snapshot,received)
+                            messages.put(('frame', (datetime.now().strftime('%H:%M:%S'), snapshot, received)))
                         else:
                             messages.put(('status', f'Waiting for sync: {event.error}'))
         except Exception as exc:
@@ -119,7 +122,8 @@ class VanDisplay:
         self.last_frame = None
         self.frame_count = 0
         self.closing = False
-        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages), daemon=True)
+        self.logger=WinALDLLogger()
+        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -217,7 +221,10 @@ class VanDisplay:
         end=top+(len(rows)+1)*row_height
         for xx in boundaries:c.create_line(xx,top,xx,end,fill=GRID)
         for i in range(len(rows)+2):c.create_line(0,top+i*row_height,w,top+i*row_height,fill=GRID)
-        c.create_text(8,h-12,text=f'Frames: {self.frame_count}  |  {SERIAL}  |  display only - no logging or ECM writes',anchor='w',fill=GREEN,font=('Consolas',-max(8,size-2)))
+        log=self.logger.status()
+        log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
+        if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
+        self.text(8,h-12,log_text,w-16,('Consolas',-max(8,size-2)))
 
     def text(self,x,y,text,width,font):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)
@@ -249,7 +256,14 @@ class VanDisplay:
 
     def await_close(self):
         if self.worker.is_alive():self.root.after(50,self.await_close)
-        else:self.root.destroy()
+        else:
+            self.logger.request_close()
+            if self.logger.done.is_set():
+                self.root.destroy()
+            else:
+                self.status='Saving and closing log file...'
+                self.paint()
+                self.root.after(50,self.await_close)
 
 
 def main():
