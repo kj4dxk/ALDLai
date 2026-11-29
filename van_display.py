@@ -306,9 +306,12 @@ class VanDisplay:
                                       outline=GREEN if value else '#ff3030',width=2)
                     else:
                         color=GREEN
-                        if j==0 and row[1]=='O2' and self.latest_o2_voltage is not None:
-                            if self.latest_o2_voltage < 0.45: color=O2_LEAN
-                            elif self.latest_o2_voltage > 0.45: color=O2_RICH
+                        if row[1]=='O2':
+                            # Each history cell carries its own voltage; never use
+                            # the newest sample to color older measurements.
+                            voltage=float(str(value).split()[0])
+                            if voltage < 0.45: color=O2_LEAN
+                            elif voltage > 0.45: color=O2_RICH
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
                                   bold if j==0 else font,color=color)
                 value_row+=1
