@@ -357,17 +357,15 @@ class VanDisplay:
                     cy=yy+row_height/2
                     for fraction,on in ((0.35,True),(0.65,False)):
                         cx=nominal_start+nominal_width*fraction
-                        c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                      fill=GREEN if on else '#000000',
-                                      outline=GREEN if on else '#ff3030',width=2)
+                        c.create_text(cx,cy,text='🟢' if on else '⭕',
+                                      font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
                 elif row[0]=='flag' and nominal in ('0','1'):
                     radius=min(8,row_height*0.28)
                     cx=nominal_start+nominal_width/2
                     cy=yy+row_height/2
                     on=nominal=='1'
-                    c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                  fill=GREEN if on else '#000000',
-                                  outline=GREEN if on else '#ff3030',width=2)
+                    c.create_text(cx,cy,text='🟢' if on else '⭕',
+                                  font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(min(columns,len(self.history))):
@@ -380,8 +378,12 @@ class VanDisplay:
                         fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000'
                         outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH' else (GREEN if value else '#ff3030')
                         if not relevant: fill=outline=IRRELEVANT
-                        c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                      fill=fill,outline=outline,width=2)
+                        if relevant and row[1]!='MWAF1 RICH':
+                            c.create_text(cx,cy,text='🟢' if value else '⭕',
+                                          font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
+                        else:
+                            c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
+                                          fill=fill,outline=outline,width=2)
                     else:
                         color=GREEN
                         if row[1]=='O2':
