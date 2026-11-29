@@ -8,6 +8,7 @@ import threading
 import time
 import tkinter as tk
 import tkinter.font as tkfont
+from tkinter import messagebox
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
 from g2500_aldl.logging_io import WinALDLLogger
@@ -144,6 +145,11 @@ class VanDisplay:
         self.root.after(100, self.place_window)
         self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
+        self.clear_button=tk.Button(root,text='Clear Faults',command=self.clear_faults,
+                                    bg='#102019',fg='#ffffff',activebackground='#18382a',
+                                    activeforeground=GREEN,relief='solid',borderwidth=1,
+                                    font=('Consolas',-14,'bold'),takefocus=True)
+        self.clear_button.place(relx=1.0,x=-10,y=4,anchor='ne')
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
         self.messages = queue.Queue()
@@ -303,6 +309,22 @@ class VanDisplay:
                 self.status=f'LIVE  |  D2XX 4800  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
+
+    def clear_faults(self):
+        # No verified electronic erase operation on this van's 160-baud path.
+        # Keep the actual ECM-reported bits visible; never clear them locally.
+        messagebox.showinfo('Clear Faults - manual ECM reset required',
+            'This FT232R / 160-baud connection has no supported electronic '
+            'clear-code command. This button does not erase ECM memory.\n\n'
+            '1. Stop the engine and turn the ignition OFF.\n'
+            '2. Remove the ECM memory-power fuse for at least 10 seconds. '
+            'Identify the correct fuse from the van fuse-panel diagram; '
+            'an ignition-only ECM fuse may not clear memory.\n'
+            '3. Reinstall the fuse, restart, and watch the DTC row for codes '
+            'that return. Allow a normal warm-up and appropriate operating conditions.\n\n'
+            'Resetting ECM memory also resets learned fuel corrections. '
+            'The dashboard continues logging and only updates codes from received data.',
+            parent=self.root)
 
     def close(self):
         if self.closing:return
