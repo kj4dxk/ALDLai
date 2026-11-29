@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.0137**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.29.0146**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
@@ -26,6 +26,9 @@ nominals, colors, and history without vehicle headings, fault-code block,
 logging footer, or MQTT status. Logging and publication continue while viewing it.
 Flag acronyms use the WinALDL register and bit, such as `MW2 b2` and `MWAF1 b6`;
 expanded descriptions stay in the Full Name column.
+Ordinary labels use readable capitalization, such as **Speed** and **Knock Counter**;
+true acronyms and register identifiers retain their uppercase spelling. Full names
+use consistent title capitalization while preserving units such as `ms` and `kPa`.
 Clear Faults contains the complete G2500 manual-reset instructions, including
 ECM B versus ECM I, the 30-second disconnect, stored intermittent codes, and
 learned fuel corrections.

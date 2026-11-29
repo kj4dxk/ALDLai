@@ -17,6 +17,7 @@ from g2500_aldl.logging_io import WinALDLLogger, documents_directory
 from g2500_aldl.history import newest_history
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
+from g2500_aldl.display_labels import short_label,full_label
 
 # Vehicle and cable selection come from Documents/ALDLai/config.toml.
 BACKGROUND = '#050909'
@@ -72,7 +73,7 @@ DTC_NAMES = {
 
 
 def dtc_text(snapshot):
-    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label) if snapshot.profile=="16144288" else t.label}'
+    return ';  '.join(f'{t.code}: {full_label(DTC_NAMES.get(t.code, t.label) if snapshot.profile=="16144288" else t.label)}'
                       for t in sorted(snapshot.trouble_codes, key=lambda t: t.code)) or 'NONE'
 
 
@@ -401,11 +402,11 @@ class VanDisplay:
             p=profile(self.settings.decoder.data_standard)
             rows=[('section','FAULT CODES'),('dtc','DTC',''),('section','DECODED SENSOR DATA - WinALDL interpretation')]
             for i,name in enumerate(p['sensors']):
-                rows.append(('data',name.replace('_',' '),NAMES.get(name,(name,''))[0],i))
+                rows.append(('data',short_label(name),full_label(NAMES.get(name,(name,''))[0]),i))
             rows.append(('section','STATUS FLAGS - green=1; red ring=0; gray=N/A'))
             for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
                 short=f'{reg.split(" (")[0]} b{bit}'
-                rows.append(('flag',short,label.replace('_',' ').replace('Flag','').strip(),len(p['sensors'])+i,reg,bit))
+                rows.append(('flag',short,full_label(label),len(p['sensors'])+i,reg,bit))
             return rows
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
@@ -416,17 +417,17 @@ class VanDisplay:
         c1500=self.settings.decoder.profile=='1227747'
         for i,(name,full,_,_) in enumerate(SENSORS):
             if c1500 and i>=13:continue
-            rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
+            rows.append(('data',short_label(name),full_label(full),i))
             if name=='O2':
-                rows.append(('flag',f'{rich[0]} b{rich[1]}',rich[3],len(SENSORS)+rich_index,rich[0],rich[1]))
+                rows.append(('flag',f'{rich[0]} b{rich[1]}',full_label(rich[3]),len(SENSORS)+rich_index,rich[0],rich[1]))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
         for i,(register,bit,short,full) in enumerate(FLAG_ROWS):
             if i==rich_index:continue
             if c1500:
                 full=self.settings.decoder.definitions[0][register][bit].replace('_',' ')
-            rows.append(('flag',f'{register} b{bit}',full,len(SENSORS)+i,register,bit))
+            rows.append(('flag',f'{register} b{bit}',full_label(full),len(SENSORS)+i,register,bit))
             if (register,bit)==('MW2',2):
-                rows.append(('derived','MW2 b2 60S','Reference pulse set - last 60 seconds',-1))
+                rows.append(('derived','MW2 b2 60s','Reference Pulse Set - Last 60 Seconds',-1))
         return rows
 
     def paint(self):

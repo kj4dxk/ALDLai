@@ -4,6 +4,19 @@ from van_display import FLAG_ROWS, flag_relevance
 
 
 class ApplicabilityTests(unittest.TestCase):
+    def test_readable_label_case_preserves_acronyms_units_and_bits(self):
+        from g2500_aldl.display_labels import short_label,full_label
+        self.assertEqual(short_label('SPEED'),'Speed')
+        self.assertEqual(short_label('Knock counter'),'Knock Counter')
+        self.assertEqual(short_label('KNOCK_CNT'),'Knock Counter')
+        self.assertEqual(short_label('rich / lean counter'),'Rich / Lean Counter')
+        for acronym in ('RPM','MPH','TPS','MAP','IAC','BLM','PROMID','EGRDC'):
+            self.assertEqual(short_label(acronym),acronym)
+        self.assertEqual(full_label('closed-loop oxygen feedback active'),'Closed-Loop Oxygen Feedback Active')
+        self.assertEqual(full_label('Reference pulse occurred (6.25 ms check)'),'Reference Pulse Occurred (6.25 ms Check)')
+        self.assertEqual(full_label('Vss Pulse Occured'),'VSS Pulse Occurred')
+        self.assertEqual(full_label('AIR switch solenoid engaged'),'AIR Switch Solenoid Engaged')
+
     def test_register_bit_names_keep_descriptions_separate(self):
         from types import SimpleNamespace
         from van_display import VanDisplay

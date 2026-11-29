@@ -83,8 +83,8 @@ class C1500DecoderTests(unittest.TestCase):
         ui=VanDisplay.__new__(VanDisplay);ui.settings=SimpleNamespace(decoder=cfg)
         rows=ui.rows();names=[r[1] for r in rows]
         self.assertEqual([r[3] for r in rows if r[0]=='data'],list(range(13)))
-        self.assertTrue(any('Air-conditioning disabled' in str(r) for r in rows))
-        self.assertFalse(any('Governor overspeed' in str(r) for r in rows))
+        self.assertTrue(any('Air-Conditioning Disabled' in str(r) for r in rows))
+        self.assertFalse(any('Governor Overspeed' in str(r) for r in rows))
         self.assertEqual(len(display_values(s)),41)
         packet=snapshot_packet(s)
         self.assertNotIn('idle_rpm',packet);self.assertNotIn('switch_voltage',packet)
