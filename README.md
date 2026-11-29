@@ -3,6 +3,82 @@
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
 Current version: **2026.11.28.2053**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
+## Getting started
+
+**Vehicle support:** the working decoder is A179 for Paul's 1992 GMC G2500
+5.7L TBI application. Michael's 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile
+is a placeholder: expected ECM 1227747 / mask $42 is unverified, and its decoder
+is not implemented. Selecting that profile intentionally stops with an error.
+Michael can prepare his computer and identify his cable now; decoded dashboard
+use on his truck must wait for confirmation of its ECM/PROM and decoder support.
+Do not enable his profile by changing `implemented` or selecting Paul's profile.
+
+### 1. Install and download
+
+Use Windows with [Python 3.10 or newer](https://www.python.org/downloads/windows/)
+including Tcl/Tk and pip, plus the official
+[FTDI D2XX/CDM Windows driver](https://ftdichip.com/drivers/d2xx-drivers/).
+This implementation supports an **FT232R ALDL cable**, opened directly through
+D2XX; a COM-port setting is not needed. A generic USB serial cable alone is not
+an ALDL electrical interface.
+
+Download the source ZIP from [Releases](https://github.com/kj4dxk/ALDLai/releases/latest)
+and extract it to a writable folder. Open PowerShell in the extracted folder
+containing `van_display.py`, then run:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[mqtt]"
+.\.venv\Scripts\python.exe -m g2500_aldl ftdi-devices
+```
+
+Close WinALDL and any other application using the cable before listing/opening
+it. Note the FT232R USB `serial_number` printed by the last command. The example
+serial belongs to Paul's cable; replace it with your own.
+
+### 2. Create your local configuration
+
+Find your actual Windows **Documents** folder (it may be redirected to OneDrive).
+Create an `ALDLai` folder inside it, then copy:
+
+- `config/config.example.toml` to `Documents/ALDLai/config.toml`.
+- The `config/profiles` folder to `Documents/ALDLai/profiles`.
+
+Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
+USB serial; retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
+The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
+Set `active_profile` only to a supported, verified vehicle profile.
+The shipped working example is `profiles/16146299.toml` for Paul's van.
+
+Home Assistant is optional. To use it, put your own broker address and credentials
+in the `[mqtt]` section. To run without MQTT, remove the entire `[mqtt]` section;
+the dashboard reports an MQTT configuration error but display/logging continue.
+Keep this plaintext configuration private. Do not use Paul's broker or credentials.
+
+### 3. Run a supported vehicle
+
+With a compatible ALDL cable connected to the supported vehicle and USB, run:
+
+```powershell
+.\.venv\Scripts\python.exe van_display.py
+```
+
+Use this console launch first so startup errors remain visible. For later launches,
+double-click `launch_display.pyw` to use the same local environment without a console.
+The dashboard opens on the right half of the screen and connects automatically.
+Turn the ignition on; the dashboard waits when the ECM sends no frames.
+Logging starts automatically in `Documents/WinALDL`. Keep each `.meta.toml` file
+with its matching `_LOG.txt` recording. Close the window normally to flush the log
+and release the cable. The Clear Faults button displays manual instructions;
+it does not electronically clear the ECM.
+
+### Michael's next step
+
+Confirm the installed ECM service number and PROM/calibration identification,
+and identify the cable's chip and USB serial. Share those details with Paul before
+attempting decoded use on the C1500. Its placeholder is
+[`config/profiles/1227747.toml`](config/profiles/1227747.toml).
+
 ## Releases
 
 Download the source ZIP and checksum from [GitHub Releases](https://github.com/kj4dxk/ALDLai/releases/latest).
@@ -25,7 +101,7 @@ See [README.txt](README.txt) for detailed operation and [the tab legend](docs/Wi
 
 ## Source and test data
 
-Raw van recordings, installers, DLLs, distributions and Ghidra databases remain local/on Synology and are ignored by Git. Synthetic and derived machine-code test fixtures are included. Five tests requiring private recordings explicitly skip in a clean clone; copy the local files into `captures/` to run all 29 tests.
+Raw van recordings, installers, DLLs, distributions and Ghidra databases remain local/on Synology and are ignored by Git. Synthetic and derived machine-code test fixtures are included. Five tests requiring private recordings explicitly skip in a clean clone; copy the local files into `captures/` to run the capture-dependent tests.
 
 Earlier versions remain in the existing Synology archives. Git history begins with the current 0.3.0 source snapshot; earlier commit history has not been fabricated. Future source changes will be committed here.
 
@@ -58,11 +134,10 @@ through `submit()`. The dashboard feeds the same stream used for display/logging
 it never opens a second FTDI connection. Broker failures do not stop the van display
 or logging. The display shows MQTT connection/publish status.
 
-Credentials are read from the plaintext Windows Documents file `ALDLai-mqtt.json`.
-It contains host `pdeffenb.homeip.net`, port `1883`, username, password, discovery
-prefix, HA birth topic/payload, and optional TLS. The actual credential file stays
-outside this repository and must never be committed. `docs/mqtt.example.json`
-is a placeholder-only example. No IP fallback or DNS override is used.
+Credentials are read from the plaintext `Documents/ALDLai/config.toml`
+`[mqtt]` section. Use your own broker address and credentials. The old
+`ALDLai-mqtt.json` file is supported only when explicitly loaded by a caller;
+it is no longer the dashboard default. Keep credential files outside Git.
 
 Retained discovery: `homeassistant/<sensor|binary_sensor>/aldlai_g2500/<key>/config`.
 JSON snapshots: `aldlai/g2500/state` (non-retained, one packet per received sample).
