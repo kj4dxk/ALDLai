@@ -48,7 +48,7 @@ SENSOR_NOMINALS = ('', '5-30 steps', '196-222 °F', '0 MPH', '101.325 kPa',
                    '525 RPM', '0 %', '128 counts', '0.450 V', '13.8-14.2 V',
                    '', '128 counts', '', '', '525 RPM', '0 %')
 FLAG_NOMINALS = ('0', '', '', '0', '0', '0', '', '1',
-                 '0', '', '0', '', '', '', '', '1',
+                 '0', '', '0', '', '', '', '1', '',
                  '', '', '', '0', '1', '1', '', '1')
 
 DTC_NAMES = {
@@ -87,8 +87,8 @@ FLAG_ROWS = (
     ('MWAF1',3,'MWAF1 AF PARK','Air/fuel cold park'),
     ('MWAF1',4,'MWAF1 ASYNC','Asynchronous fuel delivery'),
     ('MWAF1',5,'MWAF1 CL IDLE','Closed-loop idle'),
-    ('MWAF1',6,'MWAF1 RICH','Rich mixture'),
     ('MWAF1',7,'MWAF1 CL','Closed-loop oxygen feedback active'),
+    ('MWAF1',6,'MWAF1 RICH','Rich mixture'),
     ('MCU2IO',0,'MCU2IO AIR','Air switch / fan 1 / idle-kicker light'),
     ('MCU2IO',1,'MCU2IO DIVERT','Air diversion / fan 2'),
     ('MCU2IO',2,'MCU2IO AC OFF','Air conditioning disabled'),
