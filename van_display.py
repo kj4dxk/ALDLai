@@ -108,6 +108,19 @@ FLAG_ROWS = (
     ('MCU2IO',7,'MCU2IO b7','No air-conditioning request'),
 )
 
+def group_voltage_rows(rows):
+    """Keep presentation rows together without changing their decoder indices."""
+    battery=next((r for r in rows if r[0]=='data' and 'battery' in r[2].lower() and 'voltage' in r[2].lower()),None)
+    if battery is None:return rows
+    low=[r for r in rows if r[0]=='flag' and 'low battery' in r[2].lower()]
+    pump=[r for r in rows if r[0]=='data' and 'fuel pump' in r[2].lower() and 'voltage' in r[2].lower()]
+    moved=low+pump
+    result=[r for r in rows if r not in moved]
+    position=result.index(battery)+1
+    result[position:position]=moved
+    return result
+
+
 class ReferencePulseAverage:
     """Sample-count percentage over an elapsed-time window, not a pulse rate."""
     def __init__(self):
@@ -467,7 +480,7 @@ class VanDisplay:
             for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
                 short=f'{reg.split(" (")[0]} b{bit}'
                 rows.append(('flag',short,full_label(label),len(p['sensors'])+i,reg,bit))
-            return rows
+            return group_voltage_rows(rows)
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
         # Keep source indices explicit so display ordering never changes decoding
@@ -488,7 +501,7 @@ class VanDisplay:
             rows.append(('flag',f'{register} b{bit}',full_label(full),len(SENSORS)+i,register,bit))
             if (register,bit)==('MW2',2):
                 rows.append(('derived','MW2 b2 60s','Reference Pulse Set - Last 60 Seconds',-1))
-        return rows
+        return group_voltage_rows(rows)
 
     def paint(self):
         if getattr(self,'active_page','Dashboard')=='Maps':
