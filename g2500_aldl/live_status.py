@@ -1,5 +1,15 @@
 """Live transport/engine status, independent of recorded dashboard values."""
 
+def missing_ftdi_status():
+    # D2XX does not need a COM port; inventory is informational, never a fallback.
+    from .connections import available_ports
+    try:
+        ports=available_ports()
+        detail='NO COM PORTS' if not ports else 'COM ports: '+', '.join(p.device for p in ports)
+    except Exception:
+        detail='COM inventory unavailable'
+    return 'FT232R USB MISSING | '+detail
+
 def live_status(connection, connected, last_frame, now, rpm=None, recorded=False):
     if not connected:
         text=connection

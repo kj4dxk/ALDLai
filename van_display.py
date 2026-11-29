@@ -188,10 +188,10 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
     pinned_serial=None if serial=='auto' else serial
     from g2500_aldl.serial_io import SerialReader,SerialConfig
     from g2500_aldl.connections import available_ports,resolve_port
+    from g2500_aldl.live_status import missing_ftdi_status
     delay=1
     while not stop.is_set():
         try:
-            messages.put(('status', f'Connecting {settings.connection_label} / {baud} baud'))
             frame_length=None if settings.auto_profile else settings.decoder.frame_length
             if settings.backend=='com':
                 ports=available_ports()
@@ -209,7 +209,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
                 devices=D2XXAPI().list_devices()
                 matches=[d for d in devices if d.device_type==5 and (pinned_serial is None or d.serial_number==pinned_serial)]
                 if not matches:
-                    raise OSError('NO FT232R USB ADAPTER — connect the selected cable')
+                    raise OSError(missing_ftdi_status())
                 if pinned_serial is None:pinned_serial=select_ftdi_device(devices).serial_number
                 connection=D2XXReader(D2XXConfig(pinned_serial,baudrate=baud,frame_length=frame_length))
                 label=f'FT232R {pinned_serial} / D2XX {baud}'
@@ -219,8 +219,15 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
                 messages.put(('status', f'CONNECTED  |  {label}  |  waiting for van data'))
                 checked=time.monotonic()
                 while not stop.is_set():
-                    if settings.backend=='com' and time.monotonic()-checked>=2:
-                        if resolve_port(settings,available_ports()).device!=chosen.device:raise OSError('COM assignment changed; reopening selected adapter')
+                    if time.monotonic()-checked>=2:
+                        if settings.backend=='com':
+                            ports=available_ports()
+                            if not ports:raise OSError('NO COM PORTS — connect the serial adapter')
+                            if resolve_port(settings,ports).device!=chosen.device:raise OSError('COM assignment changed; reopening selected adapter')
+                        else:
+                            devices=D2XXAPI().list_devices()
+                            if not any(d.device_type==5 and d.serial_number==pinned_serial for d in devices):
+                                raise OSError(missing_ftdi_status())
                         checked=time.monotonic()
                     for event in reader.read_events():
                         if stop.is_set():
@@ -262,7 +269,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
         except Exception as exc:
             if not stop.is_set():
                 messages.put(('connection',False))
-                messages.put(('status', f'SERIAL NOT CONNECTED: {exc} | retrying in {delay}s'))
+                messages.put(('status', f'{exc} | serial disconnected; retrying'))
                 stop.wait(delay)
                 delay=min(5,delay*2)
     messages.put(('stopped', None))
@@ -672,6 +679,8 @@ class VanDisplay:
                 self.activate_profile(value)
             elif kind=='connection':
                 self.link_connected=bool(value)
+                # Previous-session frames cannot establish this connection's state.
+                self.last_frame=None
                 self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             elif kind=='recorded':
                 self.restore_recorded(value)
