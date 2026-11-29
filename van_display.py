@@ -333,6 +333,8 @@ class VanDisplay:
             'an ignition-only ECM fuse may not clear memory.\n'
             '3. Reinstall the fuse, restart, and watch the DTC row for codes '
             'that return. Allow a normal warm-up and appropriate operating conditions.\n\n'
+            'GM explicitly describes stored codes remaining after the light goes out '
+            'when an intermittent fault disappears.\n\n'
             'Resetting ECM memory also resets learned fuel corrections. '
             'The dashboard continues logging and only updates codes from received data.',
             parent=self.root)
