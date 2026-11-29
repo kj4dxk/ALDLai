@@ -1,0 +1,26 @@
+format_version = 1
+
+[vehicle]
+owner = "Michael"
+year = 1991
+make = "GMC"
+model = "C1500"
+drive = "2WD"
+engine = "5.7L TBI"
+transmission_reported = "400r4"
+transmission_verified = false
+notes = "Paul reported 400r4. Confirm whether 700R4/4L60 was intended."
+
+[ecu]
+service_number = "1227747"
+physically_verified = false
+identification = "Provisional expected ECM for 1991 5.7L TBI without 4L80-E; confirm installed label and PROM"
+mask = "$42"
+mask_verified = false
+
+[decoder]
+winaldl_profile = "1227747"
+implemented = false
+notes = "Profile prepared for Michael. Do not decode using Paul's 16144288 layout; this core currently implements Paul's stream only."
+tps_min_voltage = 0.54
+tps_max_voltage = 4.60

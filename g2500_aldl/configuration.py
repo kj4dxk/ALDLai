@@ -1,0 +1,58 @@
+"""ALDLai's versioned TOML application and per-ECM vehicle configuration."""
+from dataclasses import dataclass
+from pathlib import Path
+try:
+    import tomllib
+except ImportError:  # Python 3.10
+    import tomli as tomllib
+
+from .logging_io import documents_directory
+from .decoder import DecoderConfig
+
+
+def default_config_path():
+    return documents_directory() / 'ALDLai' / 'config.toml'
+
+
+def read_toml(path):
+    with Path(path).open('rb') as stream:
+        return tomllib.load(stream)
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    profile_path: Path
+    vehicle: dict
+    ecu: dict
+    decoder: DecoderConfig
+    serial_number: str
+    baudrate: int
+
+    @classmethod
+    def load(cls, path=None):
+        path = Path(path or default_config_path())
+        data = read_toml(path)
+        if data.get('format_version') != 1:
+            raise ValueError('Unsupported ALDLai configuration version')
+        profile_path = (path.parent / data['active_profile']).resolve()
+        profile = read_toml(profile_path)
+        if profile.get('format_version') != 1:
+            raise ValueError('Unsupported ALDLai profile version')
+        decoder = profile['decoder']
+        if not decoder.get('implemented') or decoder['winaldl_profile'] != '16144288':
+            raise ValueError('This vehicle profile requires a decoder not implemented by this core')
+        transport = data['transport']
+        if transport['backend'] != 'ft232r_d2xx':
+            raise ValueError('Only FT232R D2XX is configured')
+        serial = transport['serial_number']
+        baud = transport['baudrate']
+        if not isinstance(serial, str) or not serial or type(baud) is not int or baud <= 0:
+            raise ValueError('Invalid FT232R transport settings')
+        return cls(profile_path, profile['vehicle'], profile['ecu'],
+                   DecoderConfig(decoder['tps_min_voltage'], decoder['tps_max_voltage']),
+                   serial, baud)
+
+    @property
+    def title(self):
+        v = self.vehicle
+        return f"{v['year']} {v['make']} {v['model']}  |  {v['engine']}  |  ALDLai"

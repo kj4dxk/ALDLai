@@ -1,0 +1,8 @@
+Paul: 1992 GMC G2500 Vandura, 5.7L TBI L05, VIN 1GDEG25K8N7501591. Expected ECM 16146299, not physically verified. Active.
+
+Michael: 1991 GMC C1500, 2WD, 5.7L TBI. Transmission reported by Paul as "400r4"; confirmation pending. Expected ECM 1227747 is provisional. Profile prepared, inactive; decoder not yet implemented in this library.
+
+ECM application references:
+https://www.hivolume.info/catalogs/SPEmasterCatalog2004.pdf
+https://www.fuelinjectionconnection.com/gpage5.html
+https://winaldl.joby.se/aldldata.htm

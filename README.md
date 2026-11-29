@@ -84,3 +84,24 @@ messages are ignored. The button follows application availability, independent
 of whether van data is fresh. Sensors require both application-online and
 fresh-stream availability. The app's last will marks the application offline.
 An older running version requires one manual restart to load this handler.
+
+
+### ALDLai TOML configuration (format version 1)
+
+The active application config is now `Documents/ALDLai/config.toml`, with shared
+`[transport]` FT232R settings and `[mqtt]` credentials. `active_profile` selects a
+relative vehicle profile. Current selection remains `profiles/16146299.toml`
+for Paul. The application reads the selected vehicle identity, decoder TPS
+calibration, cable serial and baud rate from these TOML files. MQTT now reads
+the same TOML; the old `Documents/ALDLai-mqtt.json` is no longer the default.
+Its contents remain untouched as a legacy copy. Credentials stay local.
+
+`config/config.example.toml` is a placeholder-only source template. The two
+profiles in `config/profiles/` are also installed under Documents/ALDLai/profiles.
+`16146299.toml` is Paul's active 1992 G2500 profile (WinALDL decoder 16144288).
+`1227747.toml` records Michael's 1991 GMC C1500 2WD 5.7L TBI and reported
+transmission 400r4. Michael's ECM is provisional pending label/PROM confirmation;
+his profile is inactive, with decoder implementation explicitly disabled.
+Selecting it fails clearly rather than silently applying Paul's data layout.
+See `docs/Vehicles.txt`. Python 3.11 uses standard-library tomllib; Python 3.10
+uses the conditional tomli dependency. Restart the app to apply config edits.

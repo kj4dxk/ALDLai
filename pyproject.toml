@@ -7,6 +7,7 @@ name = "g2500-aldl-core"
 version = "0.3.0"
 description = "WinALDL 16144288 payload decoder for a 1992 GMC G2500 5.7L TBI"
 requires-python = ">=3.10"
+dependencies = ["tomli>=2; python_version < '3.11'"]
 
 [tool.setuptools.packages.find]
 include = ["g2500_aldl*"]

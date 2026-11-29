@@ -40,7 +40,8 @@ SENSORS = (
 
 
 def default_config_path():
-    return documents_directory() / 'ALDLai-mqtt.json'
+    from .configuration import default_config_path as application_config_path
+    return application_config_path()
 
 
 @dataclass(frozen=True)
@@ -66,11 +67,18 @@ class MQTTConfig:
     def load(cls, path=None):
         # Never include the file contents or credentials in exception messages.
         try:
-            return cls(**json.loads(Path(path or default_config_path()).read_text(encoding='utf-8-sig')))
+            path=Path(path or default_config_path())
+            if path.suffix.lower()=='.toml':
+                from .configuration import read_toml
+                data=read_toml(path)
+                if data.get('format_version')!=1: raise ValueError('Unsupported configuration version')
+                return cls(**data['mqtt'])
+            # Explicit legacy JSON paths remain readable for compatibility.
+            return cls(**json.loads(path.read_text(encoding='utf-8-sig')))
         except FileNotFoundError:
-            raise ValueError('MQTT config missing: ALDLai-mqtt.json in Documents') from None
-        except (TypeError, ValueError, OSError):
-            raise ValueError('Invalid MQTT config: check ALDLai-mqtt.json in Documents') from None
+            raise ValueError('MQTT config missing: ALDLai/config.toml in Documents') from None
+        except (TypeError, ValueError, OSError, KeyError):
+            raise ValueError('Invalid MQTT config: check ALDLai/config.toml in Documents') from None
 
 
 def snapshot_packet(snapshot):

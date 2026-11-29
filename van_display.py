@@ -13,8 +13,9 @@ from tkinter import messagebox
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
 from g2500_aldl.logging_io import WinALDLLogger
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
+from g2500_aldl.configuration import AppConfig
 
-SERIAL = 'FTVMY5QN'
+# Vehicle and cable selection come from Documents/ALDLai/config.toml.
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
 O2_LEAN = '#0080ff'
@@ -116,19 +117,22 @@ def display_values(snapshot, latest=False):
     return values
 
 
-def receive(stop, messages, logger, mqtt=None):
+def receive(stop, messages, logger, mqtt=None, settings=None):
     """Own the FTDI handle on one worker thread; always close on exit/retry."""
+    settings = settings or AppConfig.load()
+    serial = settings.serial_number
+    baud = settings.baudrate
     while not stop.is_set():
         try:
-            messages.put(('status', f'Connecting FT232R {SERIAL} / D2XX / 4800 baud'))
-            with D2XXReader(D2XXConfig(SERIAL)) as reader:
-                messages.put(('status', f'CONNECTED  |  FT232R {SERIAL}  |  D2XX 4800  |  waiting for van data'))
+            messages.put(('status', f'Connecting FT232R {serial} / D2XX / {baud} baud'))
+            with D2XXReader(D2XXConfig(serial,baudrate=baud)) as reader:
+                messages.put(('status', f'CONNECTED  |  FT232R {serial}  |  D2XX {baud}  |  waiting for van data'))
                 while not stop.is_set():
                     for event in reader.read_events():
                         if stop.is_set():
                             break
                         if event.valid:
-                            snapshot = decode_frame(event.payload)
+                            snapshot = decode_frame(event.payload,settings.decoder)
                             received=time.monotonic()
                             logger.submit(snapshot,received)
                             if mqtt is not None: mqtt.submit(snapshot,received)
@@ -145,7 +149,8 @@ def receive(stop, messages, logger, mqtt=None):
 class VanDisplay:
     def __init__(self, root):
         self.root = root
-        self.root.title('ALDLai - 1992 GMC G2500 5.7L - FT232R')
+        self.settings = AppConfig.load()
+        self.root.title(self.settings.title+' - FT232R')
         self.root.configure(bg=BACKGROUND)
         # Use the primary monitor's usable area, keeping the taskbar accessible.
         x, y, width, height = self.work_area()
@@ -182,7 +187,7 @@ class VanDisplay:
             self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)))
         except (ImportError, ValueError, OSError):
             self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
-        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt), daemon=True)
+        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -233,7 +238,7 @@ class VanDisplay:
         bold=('Consolas',-size,'bold')
         name_font=('Consolas',-max(6,round(size*0.75)))
         title=('Consolas',-max(12,min(24,size+3)),'bold')
-        c.create_text(10,14,text='1992 GMC G2500  |  5.7L TBI  |  ALDLai',anchor='w',fill='#ffffff',font=title)
+        c.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
         status=self.status
         age=''
         if self.last_frame is not None:
@@ -362,7 +367,7 @@ class VanDisplay:
                     self.frame_times.clear()
                 self.frame_times.append(received)
                 self.last_frame=received;self.frame_count+=1
-                self.status=f'LIVE  |  D2XX 4800  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
+                self.status=f'LIVE  |  D2XX {self.settings.baudrate}  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
 
