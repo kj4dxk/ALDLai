@@ -14,6 +14,27 @@ def default_config_path():
     return documents_directory() / 'ALDLai' / 'config.toml'
 
 
+def ensure_user_configuration(path=None):
+    """Seed missing first-run files from bundled defaults; never overwrite edits."""
+    path=Path(path or default_config_path())
+    source=Path(__file__).resolve().parents[1]/'config'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    profiles=path.parent/'profiles'
+    profiles.mkdir(exist_ok=True)
+    for original,destination in [
+        *((source/'profiles'/name,profiles/name) for name in ('16146299.toml','1227747.toml')),
+        (source/'config.portable.toml',path),
+    ]:
+        if destination.exists():continue
+        content=original.read_bytes()
+        try:
+            with destination.open('xb') as stream:
+                stream.write(content)
+        except FileExistsError:
+            pass
+    return path
+
+
 def read_toml(path):
     with Path(path).open('rb') as stream:
         return tomllib.load(stream)
@@ -30,6 +51,8 @@ class AppConfig:
 
     @classmethod
     def load(cls, path=None):
+        if path is None:
+            path=ensure_user_configuration()
         path = Path(path or default_config_path())
         data = read_toml(path)
         if data.get('format_version') != 1:

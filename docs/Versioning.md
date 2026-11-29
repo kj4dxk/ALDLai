@@ -11,9 +11,10 @@ normalize leading zeroes in the numeric components; Git tags preserve them.
 
 For each release, set a new timestamp, update release notes, run the checks,
 and commit the matching source. Create an annotated tag exactly matching the
-version, then publish a GitHub Release with the source ZIP and SHA-256 checksum.
+version, then build the portable EXE from that commit and publish a GitHub Release with
+the EXE, portable ZIP, source ZIP, and SHA-256 checksums.
 Never move a published tag or reuse a version for changed source. Wait for a
 later minute if necessary. Previous historical source versions remain unchanged.
 
-These are Python source releases; they do not include a compiled executable,
-the FTDI driver, credentials, or vehicle recordings.
+Releases include Python source and a portable Windows x64 executable. They do
+not include the FTDI driver, user credentials, or vehicle recordings.

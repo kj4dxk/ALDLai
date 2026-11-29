@@ -11,6 +11,7 @@ import tkinter.font as tkfont
 from tkinter import messagebox
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame, __version__
+from g2500_aldl.ftdi import D2XXAPI, select_ftdi_device
 from g2500_aldl.logging_io import WinALDLLogger, documents_directory
 from g2500_aldl.history import newest_history
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
@@ -170,8 +171,9 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
     while not stop.is_set():
         try:
             messages.put(('status', f'Connecting FT232R {serial} / D2XX / {baud} baud'))
-            with D2XXReader(D2XXConfig(serial,baudrate=baud,frame_length=settings.decoder.frame_length)) as reader:
-                messages.put(('status', f'CONNECTED  |  FT232R {serial}  |  D2XX {baud}  |  waiting for van data'))
+            selected_serial=select_ftdi_device(D2XXAPI().list_devices()).serial_number if serial=='auto' else serial
+            with D2XXReader(D2XXConfig(selected_serial,baudrate=baud,frame_length=settings.decoder.frame_length)) as reader:
+                messages.put(('status', f'CONNECTED  |  FT232R {selected_serial}  |  D2XX {baud}  |  waiting for van data'))
                 while not stop.is_set():
                     for event in reader.read_events():
                         if stop.is_set():
@@ -192,9 +194,9 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
 
 
 class VanDisplay:
-    def __init__(self, root):
+    def __init__(self, root, settings=None, offline=False, log_directory=None):
         self.root = root
-        self.settings = AppConfig.load()
+        self.settings = settings or AppConfig.load()
         self.root.title(self.settings.title+' - FT232R - '+__version__)
         self.root.configure(bg=BACKGROUND)
         # Use the primary monitor's usable area, keeping the taskbar accessible.
@@ -235,21 +237,26 @@ class VanDisplay:
         self.frame_count = 0
         self.latest_o2_voltage = None
         self.closing = False
-        self.logger=WinALDLLogger(decoder_config=self.settings.decoder)
+        self.logger=WinALDLLogger(directory=log_directory,decoder_config=self.settings.decoder)
         self.mqtt=None
         self.mqtt_error=''
-        try:
-            self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
-        except (ImportError, ValueError, OSError):
-            self.mqtt_error='MQTT unavailable: check Documents config / install MQTT extra'
+        if not offline:
+            from g2500_aldl.configuration import read_toml, default_config_path
+            try:
+                if 'mqtt' in read_toml(default_config_path()):
+                    self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
+                else:self.mqtt_error='MQTT disabled'
+            except (ImportError, ValueError, OSError):
+                self.mqtt_error='MQTT unavailable: check Documents/ALDLai/config.toml'
+        else:self.mqtt_error='Offline package verification'
         def restore_history():
             try:
-                saved=newest_history(documents_directory()/'WinALDL',self.settings.decoder)
+                saved=newest_history(log_directory or documents_directory()/'WinALDL',self.settings.decoder)
                 self.messages.put(('recorded',saved))
             except (OSError,ValueError):
                 self.messages.put(('recorded',None))
         threading.Thread(target=restore_history,daemon=True).start()
-        self.worker = threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
+        self.worker = threading.Thread(target=self.stop.wait,daemon=True) if offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -559,13 +566,22 @@ class VanDisplay:
 
 
 def main():
+    import sys
+    if len(sys.argv)>1 and sys.argv[1]=='--smoke-test':
+        from g2500_aldl.portable import smoke_test
+        smoke_test(sys.argv[2])
+        return
     try:
         import ctypes
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except (AttributeError,OSError):
         pass
     root=tk.Tk()
-    VanDisplay(root)
-    root.mainloop()
+    try:
+        VanDisplay(root)
+        root.mainloop()
+    except Exception as exc:
+        messagebox.showerror('ALDLai startup',f'Unable to open ALDLai:\n{exc}\n\nCheck Documents/ALDLai/config.toml and folder permissions.',parent=root)
+        root.destroy()
 
 if __name__=='__main__':main()

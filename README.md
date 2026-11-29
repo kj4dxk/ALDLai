@@ -1,7 +1,7 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2211**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2217**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
@@ -13,39 +13,43 @@ decoder, checked against published stream definitions and WinALDL's original
 confirmation; implementation and simulated tests do not establish vehicle fit.
 The G2500 23-byte profile remains the default.
 
-### 1. Install and download
+### 1. Download and run (Windows x64)
 
-Use Windows with [Python 3.10 or newer](https://www.python.org/downloads/windows/)
-including Tcl/Tk and pip, plus the official
-[FTDI D2XX/CDM Windows driver](https://ftdichip.com/drivers/d2xx-drivers/).
-This implementation supports an **FT232R ALDL cable**, opened directly through
-D2XX; a COM-port setting is not needed. A generic USB serial cable alone is not
-an ALDL electrical interface.
+Download **ALDLai.exe** from [the latest release](https://github.com/kj4dxk/ALDLai/releases/latest)
+and double-click it. No Python, pip, application installation, or administrator
+access is required. The runtime extracts automatically to Windows' temporary
+folder. The optional portable ZIP includes the EXE, instructions, and notices.
 
-Download the source ZIP from [Releases](https://github.com/kj4dxk/ALDLai/releases/latest)
-and extract it to a writable folder. Open PowerShell in the extracted folder
-containing `van_display.py`, then run:
+Connect your compatible FT232R ALDL cable. Its Windows FTDI USB driver is still
+required; Windows normally installs it automatically. If missing, obtain it from
+[FTDI](https://ftdichip.com/drivers/d2xx-drivers/). A generic USB serial cable
+alone is not an ALDL electrical interface. The EXE does not install USB drivers.
+
+On first run the app creates `Documents/ALDLai/config.toml` and profiles with
+G2500 decoding selected, MQTT disabled, and `serial_number = "auto"`. Exactly
+one available FT232R is selected automatically. Existing files are preserved.
+With no cable or driver, the dashboard still opens and displays connection status.
+The executable is unsigned; Windows may display a download/security prompt.
+
+For Python source users and build instructions, see
+[portable packaging](packaging/PORTABLE-README.txt). To run source:
 
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[mqtt]"
-.\.venv\Scripts\python.exe -m g2500_aldl ftdi-devices
+.\.venv\Scripts\python.exe van_display.py
 ```
-
-Close WinALDL and any other application using the cable before listing/opening
-it. Note the FT232R USB `serial_number` printed by the last command. The example
-serial belongs to the G2500 installation's cable; replace it with your own.
 
 ### 2. Create your local configuration
 
 Find your actual Windows **Documents** folder (it may be redirected to OneDrive).
-Create an `ALDLai` folder inside it, then copy:
+The EXE creates an `ALDLai` folder there automatically. For manual setup, copy:
 
 - `config/config.example.toml` to `Documents/ALDLai/config.toml`.
 - The `config/profiles` folder to `Documents/ALDLai/profiles`.
 
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
-USB serial; retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
+USB serial (or keep `"auto"` for one FT232R); retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
 Set `active_profile` to `profiles/1227747.toml` for a confirmed 1991 GMC C1500 2WD 5.7L TBI / 700R4 with ECM 1227747/$42,
 or `profiles/16146299.toml` for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The C1500's profile uses `data_standard = "a058"`
@@ -58,7 +62,8 @@ Keep this plaintext configuration private. Do not use another installation's bro
 
 ### 3. Run a supported vehicle
 
-With a compatible ALDL cable connected to the supported vehicle and USB, run:
+With a compatible ALDL cable connected to the supported vehicle and USB, double-click
+`ALDLai.exe`. Source users can instead run:
 
 ```powershell
 .\.venv\Scripts\python.exe van_display.py
@@ -90,10 +95,8 @@ confirming decoded use on the C1500. Its implemented profile is
 Download the source ZIP and checksum from [GitHub Releases](https://github.com/kj4dxk/ALDLai/releases/latest).
 Version format: **YYYY.MM.DD.HHmm**, Eastern time.
 See [versioning](docs/Versioning.md) and [release notes](CHANGELOG.md).
-Releases contain Python source, not a compiled executable. Install Python 3.10+
-and the FTDI D2XX driver, then run `python -m pip install ".[mqtt]"` followed
-by `pythonw van_display.py`. Set your cable serial and MQTT settings in your own
-Documents/ALDLai/config.toml using the examples in `config/`.
+Releases include the portable Windows x64 EXE, an optional portable ZIP with
+instructions/notices, the matching Python source ZIP, and SHA-256 checksums.
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -101,7 +104,7 @@ python -m g2500_aldl ftdi-devices
 python -m g2500_aldl ftdi-capture --serial FTVMY5QN --seconds 60 --uart drive.uart --jsonl drive.jsonl
 ```
 
-Windows, Python 3.10+, and the installed FTDI D2XX driver are required for direct USB. No COM-port name or pySerial is required for the FT232R path.
+Windows and its FTDI D2XX driver are required for direct USB. Python 3.10+ is needed only for source use. No COM-port name or pySerial is required for the FT232R path.
 
 See [README.txt](README.txt) for detailed operation and [the tab legend](docs/WinALDL-Legend.txt) for sample names and acronyms. Extraction evidence is in `research/`.
 
@@ -235,3 +238,20 @@ New live logs use application-specific flag/DTC headers in the same 88-column
 TSV structure and have a `.meta.toml` sidecar recording the decoding standard
 and TPS endpoints. Keep the sidecar with its log. The parser reads it
 automatically; old logs without a sidecar retain legacy interpretation.
+
+## Building the portable EXE
+
+Use 64-bit Python 3.11 on Windows:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r packaging/requirements-build.txt
+.\.venv\Scripts\python.exe packaging/build_windows.py
+```
+
+Output: `dist/ALDLai.exe`. Build inputs explicitly include only public profiles,
+reference specifications, licenses, and runtime dependencies. User configuration,
+MQTT credentials, and recordings are not bundled. The build does not bundle or
+install the FTDI Windows driver. `ALDLai.exe --smoke-test report.json` exercises
+first-run setup, the actual Tk dashboard, bundled MQTT support, logging, and
+normal close in a temporary configuration without opening USB or MQTT connections.

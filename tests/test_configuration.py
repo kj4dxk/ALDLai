@@ -31,3 +31,26 @@ class ConfigurationTests(unittest.TestCase):
             path.write_text(text.replace('format_version = 1','format_version = 99'))
             with self.assertRaisesRegex(ValueError,'configuration version'):
                 AppConfig.load(path)
+
+    def test_first_run_creates_defaults_without_credentials(self):
+        from g2500_aldl.configuration import ensure_user_configuration,read_toml
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'ALDLai'/'config.toml'
+            self.assertEqual(ensure_user_configuration(path),path)
+            data=read_toml(path)
+            self.assertNotIn('mqtt',data)
+            self.assertEqual(AppConfig.load(path).serial_number,'auto')
+            self.assertEqual(AppConfig.load(path).decoder.frame_length,23)
+            self.assertTrue((path.parent/'profiles'/'1227747.toml').exists())
+
+    def test_first_run_never_overwrites_existing_configuration_or_profile(self):
+        from g2500_aldl.configuration import ensure_user_configuration
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'config.toml'
+            ensure_user_configuration(path)
+            path.write_text('preserve edited settings')
+            profile=path.parent/'profiles'/'16146299.toml'
+            profile.write_text('preserve calibration')
+            ensure_user_configuration(path)
+            self.assertEqual(path.read_text(),'preserve edited settings')
+            self.assertEqual(profile.read_text(),'preserve calibration')

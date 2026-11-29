@@ -1,5 +1,18 @@
 # Release notes
 
+## 2026.11.28.2217
+
+- Add a self-contained Windows x64 EXE with Python, Tk, MQTT support, profiles, and specifications included.
+- Create safe first-run configuration automatically, with MQTT disabled and single-FT232R selection.
+- Preserve existing settings and show connection status when hardware is absent.
+- Include licensing notices and a reproducible build script. No application installer or Python install is needed.
+- The FTDI Windows USB driver remains a hardware prerequisite and is not bundled.
+
+Validation: 64 tests run; 59 passed, 5 private-capture tests skipped. Source and packaged-EXE smoke tests open the real Tk dashboard, round-trip a log,
+check bundled MQTT support, and close cleanly. The EXE is tested with Python removed
+from PATH and a fresh temporary configuration. No FT232R was connected for this
+release test, so live vehicle capture was not retested.
+
 ## 2026.11.28.2211
 
 - License kj4dxk-owned original code and documentation under CC BY-SA 3.0 Unported.
