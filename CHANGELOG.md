@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026.11.28.2204
+
+- Make versioning documentation self-contained and remove references to unrelated projects.
+- Retain the YYYY.MM.DD.HHmm version format in Eastern time.
+
+Documentation-only update; decoder behavior unchanged.
+
 ## 2026.11.28.2203
 
 - Identify the 1991 GMC C1500 2WD, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
@@ -30,7 +37,7 @@ No capture from the 1991 GMC C1500 2WD 5.7L TBI / 700R4 is available yet. Source
 
 ## 2026.11.28.2053
 
-First public source release with APRSIS64 / APRSERJ64 date-based versioning.
+First public source release with date-based versioning.
 
 - A179 decoding for the 1992 GMC G2500 5.7L TBI application, with the GM stream specification included for reference.
 - FT232R direct USB communication through FTDI D2XX, using the working 4800-baud sampling mode.

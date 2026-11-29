@@ -1,7 +1,7 @@
 # ALDLai
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2203**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.28.2204**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 ## Getting started
 
@@ -88,7 +88,7 @@ confirming decoded use on the C1500. Its implemented profile is
 ## Releases
 
 Download the source ZIP and checksum from [GitHub Releases](https://github.com/kj4dxk/ALDLai/releases/latest).
-Versions follow APRSIS64 / APRSERJ64: **YYYY.MM.DD.HHmm**, Eastern time.
+Version format: **YYYY.MM.DD.HHmm**, Eastern time.
 See [versioning](docs/Versioning.md) and [release notes](CHANGELOG.md).
 Releases contain Python source, not a compiled executable. Install Python 3.10+
 and the FTDI D2XX driver, then run `python -m pip install ".[mqtt]"` followed

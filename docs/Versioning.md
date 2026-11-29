@@ -1,6 +1,6 @@
 # Versions and releases
 
-ALDLai follows APRSIS64 / APRSERJ64's `YYYY.MM.DD.HHmm` convention,
+ALDLai uses the `YYYY.MM.DD.HHmm` version format,
 using America/New_York time, including daylight saving time.
 For example, `2026.11.28.2053` means November 28, 2026 at 20:53 Eastern.
 This is date-based versioning, not a compatibility promise.
@@ -17,5 +17,3 @@ later minute if necessary. Previous historical source versions remain unchanged.
 
 These are Python source releases; they do not include a compiled executable,
 the FTDI driver, credentials, or vehicle recordings.
-
-Reference: https://github.com/kj4dxk/APRSERJ64/blob/main/docs/reference/versioning.md
