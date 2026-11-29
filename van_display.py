@@ -38,6 +38,35 @@ SENSORS = (
 SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
                 'V','V','events','counts','counts','V','RPM','%')
 
+# Values only; conditions and sources are in docs/Nominal-References.txt.
+# Blank means no defensible single reference (calibration/counter/state dependent).
+SENSOR_NOMINALS = ('', '5-30 steps', '196-222 °F', '0 MPH', '101.325 kPa',
+                   '525 RPM', '0 %', '128 counts', '0.450 V', '13.8-14.2 V',
+                   '', '128 counts', '', '', '525 RPM', '0 %')
+FLAG_NOMINALS = ('0', '', '', '0', '0', '0', '', '1',
+                 '0', '', '0', '', '', '', '', '1',
+                 '', '', '', '0', '1', '1', '', '1')
+
+DTC_NAMES = {
+    12: 'Engine not running', 13: 'Oxygen sensor circuit',
+    14: 'Coolant temperature high', 15: 'Coolant temperature low',
+    21: 'Throttle position high', 22: 'Throttle position low',
+    23: 'Intake air temperature low', 24: 'Vehicle speed sensor',
+    25: 'Intake air temperature high', 31: 'Governor failure',
+    32: 'Exhaust gas recirculation', 33: 'Manifold absolute pressure high',
+    34: 'Manifold absolute pressure low', 35: 'Not used', 41: 'Not used',
+    42: 'Electronic spark timing', 43: 'Electronic spark control / knock',
+    44: 'Oxygen sensor lean', 45: 'Oxygen sensor rich', 51: 'PROM error',
+    52: 'Calibration pack missing', 53: 'Not used', 54: 'Fuel pump relay failure',
+    55: 'Analog-to-digital unit error',
+}
+
+
+def dtc_text(snapshot):
+    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label)}'
+                      for t in sorted(snapshot.trouble_codes, key=lambda t: t.code)) or 'NONE'
+
+
 # WinALDL flag registers/bits, with abbreviations expanded for this van.
 FLAG_ROWS = (
     ('MW2',0,'MW2 VSS','Vehicle speed sensor pulse occurred'),
@@ -74,7 +103,7 @@ def display_values(snapshot, latest=False):
         values.append(text + (' '+unit if latest and unit else ''))
     values += [bool(snapshot.raw_fields[register] & (1 << bit))
                for register,bit,_,_ in FLAG_ROWS]
-    values += [','.join(str(t.code) for t in snapshot.trouble_codes) or 'NONE']
+    values += [dtc_text(snapshot)]
     return values
 
 
@@ -151,12 +180,11 @@ class VanDisplay:
             pass
 
     def rows(self):
-        rows=[('section','DECODED SENSOR DATA')]
+        rows=[('section','DIAGNOSTIC STATUS'), ('dtc','DTC',''),
+              ('section','DECODED SENSOR DATA')]
         rows += [('data',name.replace('_',' '),full.replace('_',' ')) for name,full,_,_ in SENSORS]
         rows += [('section','STATUS FLAGS - filled green = 1; red ring = 0')]
         rows += [('flag',short,full) for _,_,short,full in FLAG_ROWS]
-        rows += [('section','DIAGNOSTIC STATUS')]
-        rows += [('data','DTC','Set Diagnostic Trouble Codes')]
         return rows
 
     def paint(self):
@@ -166,7 +194,10 @@ class VanDisplay:
         c.delete('all')
         rows=self.rows()
         top,bottom=77,25
-        row_height=(h-top-bottom)/(len(rows)+1)
+        dtc = self.history[0][2][-1] if self.history else 'Waiting for data'
+        # Reserve enough height for every fault description, including a full bitmap.
+        dtc_units = max(2, (len(dtc)+59)//60)
+        row_height=(h-top-bottom)/(len(rows)+dtc_units)
         size=max(8,min(22,int(row_height*0.78)))
         font=('Consolas',-size)
         bold=('Consolas',-size,'bold')
@@ -185,27 +216,42 @@ class VanDisplay:
         acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag'))+14
         name_measure=tkfont.Font(font=name_font)
         name_width=max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag'))+14
-        start=acronym_width+name_width
+        nominal_width=max(measure.measure('NOMINAL'),
+                          max(measure.measure(v) for v in SENSOR_NOMINALS))+14
+        nominal_start=acronym_width+name_width
+        start=nominal_start+nominal_width
         value_width=max(80,measure.measure('255 counts')+14)
         columns=max(1,int((w-start)/value_width))
         value_width=(w-start)/columns
-        boundaries=[0,acronym_width,start]+[start+value_width*i for i in range(1,columns+1)]
+        boundaries=[0,acronym_width,nominal_start,start]+[start+value_width*i for i in range(1,columns+1)]
         header_y=top+row_height/2
         self.text(5,header_y,'ACRONYM',acronym_width-10,bold,color='#ffffff')
         self.text(acronym_width+5,header_y,'FULL NAME',name_width-10,bold,color='#ffffff')
+        self.text(nominal_start+5,header_y,'NOMINAL',nominal_width-10,bold,color='#ffffff')
         for i in range(columns):
             label=self.history[i][0] if i<len(self.history) else ('LATEST' if i==0 else f'-{i}')
             self.text(start+i*value_width+4,header_y,label,value_width-8,bold,color='#ffffff')
         value_row=0
-        for i,row in enumerate(rows,1):
-            yy=top+i*row_height
+        yy=top+row_height
+        horizontal=[top,yy]
+        for row in rows:
             if row[0]=='section':
                 c.create_rectangle(0,yy,w,yy+row_height,fill='#071b12',outline='')
                 self.text(5,yy+row_height/2,row[1],w-10,bold,color='#ffffff')
+            elif row[0]=='dtc':
+                dtc_y=yy
+                dtc_end=yy+dtc_units*row_height
+                self.text(5,yy+row_height/2,'DTC',acronym_width-10,font)
+                # One merged cell replaces full name, nominal and all timestamps.
+                # Canvas wrapping preserves the complete descriptions; no ellipsis.
+                c.create_text(acronym_width+5,yy+4,text=dtc,anchor='nw',
+                              width=w-acronym_width-12,fill=GREEN,font=name_font)
             else:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
+                nominal=(SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
+                self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(min(columns,len(self.history))):
                     value=self.history[j][2 if j==0 else 1][value_row]
                     if row[0]=='flag':
@@ -218,9 +264,18 @@ class VanDisplay:
                     else:
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,bold if j==0 else font)
                 value_row+=1
-        end=top+(len(rows)+1)*row_height
-        for xx in boundaries:c.create_line(xx,top,xx,end,fill=GRID)
-        for i in range(len(rows)+2):c.create_line(0,top+i*row_height,w,top+i*row_height,fill=GRID)
+            yy += row_height*(dtc_units if row[0]=='dtc' else 1)
+            horizontal.append(yy)
+        end=h-bottom
+        for xx in boundaries:
+            if xx in (0,acronym_width,w):
+                c.create_line(xx,top,xx,end,fill=GRID)
+            else:
+                c.create_line(xx,top,xx,dtc_y,fill=GRID)
+                c.create_line(xx,dtc_end,xx,end,fill=GRID)
+        for yline in horizontal:
+            c.create_line(0,yline,w,yline,fill=GRID)
+        c.create_line(0,end,w,end,fill=GRID)
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
