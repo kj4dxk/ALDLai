@@ -73,6 +73,10 @@ def smoke_test(output):
                 ui.configure_vehicle()
                 assert ui.config_view.winfo_manager()=='pack'
                 assert not ui.dashboard.winfo_manager()
+                ui.menu_button.invoke();root.update_idletasks()
+                assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==56
+                assert ui.config_view.winfo_manager()=='pack'
+                ui.menu_button.invoke()
                 ui.show_dashboard()
             root.after(1200,navigation)
             def finish():
@@ -89,7 +93,8 @@ def smoke_test(output):
             assert ui.logger.done.is_set()
             report.update(version=__version__,first_run_config=True,mqtt_bundled=True,
                           log_round_trip=True,graceful_close=True,profile_switches=2,
-                          decoder_families=len(PROFILES),config_navigation=True,selection_persistence=True)
+                          decoder_families=len(PROFILES),config_navigation=True,selection_persistence=True,
+                          collapsible_sidebar=True)
             try:
                 devices=D2XXAPI().list_devices()
                 report['driver_available']=True

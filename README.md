@@ -14,6 +14,8 @@ application/ECU choices in the right pane, including the original website's
 application and bit notes. **Save and connect** remembers the selection in
 `Documents/ALDLai/config.toml`. Moving, renaming, or deleting that file brings
 setup back on the next launch. [Decoder coverage and validation](docs/WinALDL-Profiles.md).
+The small square hamburger button at the top collapses the sidebar to icons;
+click it again to expand. Hover an icon for its name. The current page stays open.
 
 ![ALDLai Config page with Windows Settings style sidebar, year and engine choosers, ECU applications, and source notes](docs/images/config-page.png)
 

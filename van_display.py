@@ -249,23 +249,39 @@ class VanDisplay:
         self.root.geometry(f'{width//2}x{height-32}+{x+width//2}+{y}')
         self.fonts = {}
         self.root.after(100, self.place_window)
+        self.sidebar_collapsed=False
+        self.nav_hint=None
         self.sidebar=tk.Frame(root,bg='#202020',width=190)
         self.sidebar.pack(side='left',fill='y');self.sidebar.pack_propagate(False)
-        tk.Label(self.sidebar,text='ALDLai',bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w').pack(fill='x',padx=18,pady=(25,2))
-        tk.Label(self.sidebar,text='Vehicle diagnostics',bg='#202020',fg='#aaaaaa',font=('Segoe UI',-12),anchor='w').pack(fill='x',padx=18,pady=(0,26))
+        self.menu_button=tk.Button(self.sidebar,text='☰',command=self.toggle_sidebar,
+            bg='#202020',fg='#ffffff',activebackground='#383838',activeforeground='#ffffff',
+            relief='flat',borderwidth=0,font=('Segoe UI Symbol',-20),padx=0,pady=0,takefocus=True)
+        self.menu_button.place(x=10,y=10,width=36,height=36)
+        tk.Frame(self.sidebar,bg='#202020',height=54).pack(fill='x')
+        self.menu_button.lift()
+        self.sidebar_title=tk.Label(self.sidebar,text='ALDLai',bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w')
+        self.sidebar_title.pack(fill='x',padx=18,pady=(5,2))
+        self.sidebar_subtitle=tk.Label(self.sidebar,text='Vehicle diagnostics',bg='#202020',fg='#aaaaaa',font=('Segoe UI',-12),anchor='w')
+        self.sidebar_subtitle.pack(fill='x',padx=18,pady=(0,26))
         self.nav_buttons={};self.nav_indicators={}
+        self.nav_rows={}
+        self.nav_icons={'Dashboard':'\ue80f','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
         for name,command in [('Dashboard',self.show_dashboard),('Config',self.configure_vehicle),
                              ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020');row.pack(fill='x',padx=8,pady=3)
+            self.nav_rows[name]=row
             indicator=tk.Frame(row,bg='#202020',width=3);indicator.pack(side='left',fill='y',pady=10)
             button=tk.Button(row,text=name,command=command,bg='#202020',fg='#ffffff',
                              activebackground='#383838',activeforeground='#ffffff',relief='flat',
                              borderwidth=0,anchor='w',padx=12,pady=12,font=('Segoe UI',-15),takefocus=True)
             button.pack(side='left',fill='x',expand=True)
+            button.bind('<Enter>',lambda event,label=name:self.show_nav_hint(event.widget,label))
+            button.bind('<Leave>',lambda event:self.hide_nav_hint())
             self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
         self.config_actions=tk.Frame(self.sidebar,bg='#202020')
-        tk.Label(self.sidebar,text=__version__+'\nFT232R · D2XX',bg='#202020',fg='#999999',
-                 font=('Segoe UI',-11),anchor='w',justify='left').pack(side='bottom',fill='x',padx=18,pady=18)
+        self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\nFT232R · D2XX',bg='#202020',fg='#999999',
+                 font=('Segoe UI',-11),anchor='w',justify='left')
+        self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
         self.content=tk.Frame(root,bg='#202020');self.content.pack(side='left',fill='both',expand=True)
         # Give the footer its own measured layout space instead of painting it
         # against the canvas edge, where DPI/font descenders can be clipped.
@@ -673,8 +689,10 @@ class VanDisplay:
             if self.logger.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
                 if getattr(self,'restart_settings',None) is not None:
                     root=self.root;settings=self.restart_settings
+                    collapsed=self.sidebar_collapsed
                     for widget in root.winfo_children():widget.destroy()
                     self.__init__(root,settings=settings,offline=self.resume_offline,log_directory=self.log_directory)
+                    if collapsed:self.toggle_sidebar()
                 else:self.root.destroy()
             else:
                 self.status='Saving and closing log file...'
@@ -689,12 +707,50 @@ class VanDisplay:
                 on_cancel=self.close if self.setup_only else self.show_dashboard,actions_parent=self.config_actions)
             self.pages['Config']=self.config_view
         self.show_page('Config')
+        if self.sidebar_collapsed:self.update_sidebar()
 
     def apply_vehicle(self,application):
         self.restart_settings=AppConfig.load()
         self.close()
 
+    def toggle_sidebar(self):
+        self.hide_nav_hint()
+        self.sidebar_collapsed=not self.sidebar_collapsed
+        self.update_sidebar()
+
+    def update_sidebar(self):
+        collapsed=self.sidebar_collapsed
+        self.sidebar.configure(width=56 if collapsed else 190)
+        self.menu_button.configure(text='☰')
+        for widget in (self.sidebar_title,self.sidebar_subtitle):
+            widget.configure(text='' if collapsed else ('ALDLai' if widget is self.sidebar_title else 'Vehicle diagnostics'))
+        self.sidebar_version.configure(text='' if collapsed else __version__+'\nFT232R · D2XX')
+        for name,button in self.nav_buttons.items():
+            self.nav_rows[name].pack_configure(padx=4 if collapsed else 8)
+            button.configure(text=self.nav_icons[name] if collapsed else name,
+                font=('Segoe MDL2 Assets',-20) if collapsed else ('Segoe UI',-15),
+                padx=7 if collapsed else 12)
+        if self.config_actions.winfo_manager():self.config_actions.pack_configure(padx=4 if collapsed else 14)
+        for button in self.config_actions.winfo_children():
+            if not hasattr(button,'action_label'):button.action_label=button.cget('text')
+            button.configure(text=('✓' if button.action_label=='Save and connect' else '×') if collapsed else button.action_label)
+            button.bind('<Enter>',lambda event,label=button.action_label:self.show_nav_hint(event.widget,label))
+            button.bind('<Leave>',lambda event:self.hide_nav_hint())
+        self.root.after_idle(self.paint)
+
+    def show_nav_hint(self,button,label):
+        self.hide_nav_hint()
+        if not self.sidebar_collapsed:return
+        self.nav_hint=tk.Label(self.root,text=label,bg='#383838',fg='#ffffff',
+                              font=('Segoe UI',-13),padx=10,pady=7,relief='solid',borderwidth=1)
+        self.nav_hint.place(x=self.sidebar.winfo_width()+6,y=button.winfo_rooty()-self.root.winfo_rooty())
+        self.nav_hint.lift()
+
+    def hide_nav_hint(self):
+        if self.nav_hint is not None:self.nav_hint.destroy();self.nav_hint=None
+
     def show_page(self,name):
+        self.hide_nav_hint()
         for page in self.pages.values():page.pack_forget()
         self.pages[name].pack(fill='both',expand=True)
         for label,button in self.nav_buttons.items():
