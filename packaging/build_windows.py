@@ -56,6 +56,8 @@ command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile',
          '--copy-metadata','paho-mqtt']
 for source,target in [
     (ROOT/'g2500_aldl'/'version.txt','g2500_aldl'),
+    (ROOT/'g2500_aldl'/'legacy_profiles.json','g2500_aldl'),
+    (ROOT/'g2500_aldl'/'applicability.json','g2500_aldl'),
     (ROOT/'config'/'config.portable.toml','config'),
     (ROOT/'config'/'profiles','config/profiles'),
     (ROOT/'research'/'A179.DS','research'),(ROOT/'research'/'A058.DS','research'),

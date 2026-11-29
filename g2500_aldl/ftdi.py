@@ -123,7 +123,7 @@ class D2XXConfig:
             raise ValueError('An explicit FTDI USB serial number is required')
         try:self.serial_number.encode('ascii')
         except UnicodeEncodeError as exc:raise ValueError('FTDI serial number must be ASCII') from exc
-        if self.frame_length not in (20,23,None):raise ValueError('Frame length must be 20, 23, or None')
+        if self.frame_length not in (20,23,25,None):raise ValueError('Frame length must be 20, 23, 25, or None')
         if type(self.baudrate) is not int or self.baudrate not in (2400,4800):
             raise ValueError('Use WinALDL sampling at 2400 or 4800 baud; ALDL is not 160-baud UART')
         if type(self.timeout_ms) is not int or not 1<=self.timeout_ms<=1000:

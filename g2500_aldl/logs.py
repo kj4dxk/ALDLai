@@ -51,10 +51,10 @@ def read_winaldl_log(path, config: DecoderConfig | None = None):
         fields=reader.fieldnames or []
         if len(fields)!=len(set(fields)):
             raise ValueError('Duplicate log column names')
-        frame_fields=FIELDS[:(config or DecoderConfig()).frame_length]
+        frame_fields=(config or DecoderConfig()).fields
         required=['Time']+['RAW:'+name for name in frame_fields]
         if any(name not in fields for name in required):
-            raise ValueError('Log requires Time and all 23 RAW: columns')
+            raise ValueError(f'Log requires Time and all {len(frame_fields)} RAW: columns for this decoder')
         for columns in reader:
             line=reader.line_num
             if None in columns or any(value is None for value in columns.values()):
@@ -70,6 +70,8 @@ def read_winaldl_log(path, config: DecoderConfig | None = None):
             yield LogRow(line,elapsed,snapshot,columns)
 
 def _sensor_columns(s: Snapshot,units: str):
+    if s.data_standard.startswith('legacy_'):
+        return {name:(value,3 if isinstance(value,float) else 0) for name,value in s.sensors.items()}
     # Decimal places are read from FUN_00417470 and its printf-format constants.
     return {
       'PROMID':(s.prom_id,0),'IAC':(s.iac_steps,0),
@@ -101,7 +103,7 @@ def validate_winaldl_log(path, config: DecoderConfig | None = None) -> LogValida
             groups_to_check=row.snapshot.definitions if config is not None or metadata.exists() else (FLAG_LABELS,DTC_LABELS)
             for groups in groups_to_check:
                 for register,labels in groups.items():
-                    byte=row.snapshot.raw_fields[register]
+                    byte=row.snapshot.register(register) if row.snapshot.data_standard.startswith('legacy_') else row.snapshot.raw_fields[register]
                     for bit,label in enumerate(labels):
                         expected[flag_column(register,label,bit,labels)]=(int(bool(byte & (1<<bit))),0)
             for column,(value,places) in expected.items():

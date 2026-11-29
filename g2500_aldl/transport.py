@@ -20,8 +20,8 @@ class UARTFrameDecoder:
     def __init__(self, max_frame_bytes: int = 1024, frame_length: int | None = FRAME_LENGTH):
         if type(max_frame_bytes) is not int or max_frame_bytes < FRAME_LENGTH:
             raise ValueError('max_frame_bytes must be an integer >=23')
-        if frame_length is not None and (type(frame_length) is not int or frame_length not in (20,23) or frame_length>max_frame_bytes):
-            raise ValueError('frame_length must be 20, 23, or None for detection')
+        if frame_length is not None and (type(frame_length) is not int or frame_length not in (20,23,25) or frame_length>max_frame_bytes):
+            raise ValueError('frame_length must be 20, 23, 25, or None for two-profile detection')
         self.frame_length = frame_length
         self.max_frame_bytes = max_frame_bytes
         self.reset()

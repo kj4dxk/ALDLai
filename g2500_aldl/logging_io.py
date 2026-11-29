@@ -29,12 +29,12 @@ def documents_directory():
 def format_log_row(snapshot,elapsed):
     values=[f'{elapsed:.1f}',*(str(value) for value in snapshot.raw_fields.values())]
     sensors=_sensor_columns(snapshot,'us')
-    for name in SENSOR_NAMES:
+    for name in (sensors if snapshot.data_standard.startswith('legacy_') else SENSOR_NAMES):
         value,decimals=sensors[name]
         values.append('' if value is None else f'{value:.{decimals}f}')
     for groups in snapshot.definitions:
         for register,labels in groups.items():
-            raw=snapshot.raw_fields[register]
+            raw=snapshot.register(register) if snapshot.data_standard.startswith('legacy_') else snapshot.raw_fields[register]
             values.extend(str(int(bool(raw&(1<<bit)))) for bit in range(len(labels)))
     return ('\t'.join(values)+'\r\n').encode('utf-8')
 
@@ -109,8 +109,12 @@ class WinALDLLogger:
                 header=HEADER_BYTES
                 if self.decoder_config is not None:
                     cfg=self.decoder_config
-                    fields=FIELDS[:cfg.frame_length]
-                    columns=('Time',*('RAW:'+n for n in fields),*('SENSOR:'+n for n in SENSOR_NAMES),
+                    fields=cfg.fields
+                    if cfg.data_standard.startswith('legacy_'):
+                        from .legacy import profile
+                        sensor_names=profile(cfg.data_standard)['sensors']
+                    else:sensor_names=SENSOR_NAMES
+                    columns=('Time',*('RAW:'+n for n in fields),*('SENSOR:'+n for n in sensor_names),
                              *(flag_column(register,label,bit,labels) for groups in cfg.definitions
                                for register,labels in groups.items() for bit,label in enumerate(labels)))
                     header=('\t'.join(columns)+'\r\n').encode('utf-8')

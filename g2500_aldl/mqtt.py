@@ -6,6 +6,7 @@ runs independently, keeps only the newest sample, and never blocks FTDI reads.
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 import threading
 import time
@@ -19,6 +20,9 @@ BASE = 'aldlai/g2500'
 CLOSE_TOPIC = BASE + '/command/close'
 CLOSE_PAYLOAD = 'PRESS'
 APP_AVAILABILITY = BASE + '/app/availability'
+
+def flag_key(register,bit):
+    return re.sub(r'[^a-z0-9]+','_',register.lower()).strip('_')+f'_{bit}'
 SENSORS = (
     ('prom_id', 'PROMID Calibration ID', None, None),
     ('iac_steps', 'IAC Idle Air Control', 'steps', None),
@@ -82,12 +86,17 @@ class MQTTConfig:
 
 
 def snapshot_packet(snapshot):
-    packet = {key: round(getattr(snapshot, key), 4) for key, *_ in SENSORS
-              if getattr(snapshot,key) is not None}
+    legacy=snapshot.data_standard.startswith('legacy_')
+    if legacy:
+        from .legacy import key
+        packet={key(name):round(value,4) if value is not None else None for name,value in snapshot.sensors.items()}
+    else:
+        packet = {key: round(getattr(snapshot, key), 4) for key, *_ in SENSORS
+                  if getattr(snapshot,key) is not None}
     packet['received_at'] = datetime.now(timezone.utc).isoformat()
-    packet['flags'] = {f'{f.register.lower()}_{f.bit}': int(f.set) for f in snapshot.flags}
-    packet['dtc'] = {str(int(label.split()[0])):
-                     int(bool(snapshot.raw_fields[register] & (1 << bit)))
+    packet['flags'] = {flag_key(f.register,f.bit): int(f.set) for f in snapshot.flags}
+    packet['dtc'] = {(f'{register.lower()}_{bit}_{int(label.split()[0])}' if legacy else str(int(label.split()[0]))):
+                     int(bool((snapshot.register(register) if legacy else snapshot.raw_fields[register]) & (1 << bit)))
                      for register, labels in snapshot.definitions[1].items()
                      for bit, label in enumerate(labels)}
     codes = sorted(snapshot.trouble_codes, key=lambda t: t.code)
@@ -103,11 +112,18 @@ def discovery_messages(config, decoder_config=None):
     c1500=decoder_config.profile=='1227747'
     device_id='aldlai_c1500' if c1500 else DEVICE_ID
     base='aldlai/c1500' if c1500 else BASE
+    legacy=decoder_config.data_standard.startswith('legacy_')
+    if legacy:
+        from .legacy import profile,key,NAMES,sensor_unit
+        p=profile(decoder_config.data_standard)
+        device_id='aldlai_'+decoder_config.data_standard
+        base='aldlai/'+decoder_config.data_standard
     app_availability=base+'/app/availability'
     device = {'identifiers': [device_id], 'name': 'ALDLai GMC G2500',
               'manufacturer': 'GMC', 'model': '1992 G2500 5.7L TBI / WinALDL 16144288'}
 
     if c1500:device.update(name='ALDLai GMC C1500',model='1991 C1500 5.7L TBI / 1227747 (provisional)')
+    if legacy:device.update(name='ALDLai '+p['name'],manufacturer='GM',model=p['name'])
 
     def item(domain, key, name, template, **extra):
         payload = {'name': name, 'unique_id': f'{device_id}_{key}',
@@ -117,7 +133,10 @@ def discovery_messages(config, decoder_config=None):
         return f'{config.discovery_prefix}/{domain}/{device_id}/{key}/config', payload
 
     result = []
-    for key, name, unit, device_class in SENSORS:
+    sensors=SENSORS
+    if legacy:
+        sensors=tuple((key(n),NAMES.get(n,(n,''))[0],sensor_unit(decoder_config.data_standard,n),None) for n in p['sensors'])
+    for key, name, unit, device_class in sensors:
         if c1500 and key in ('switch_voltage','idle_rpm','scaled_tps_percent'):continue
         extra = {}
         if unit: extra['unit_of_measurement'] = unit
@@ -125,12 +144,13 @@ def discovery_messages(config, decoder_config=None):
         # Event counters can wrap/reset; do not mark them total_increasing.
         result.append(item('sensor', key, name, '{{ value_json.'+key+' }}', **extra))
     for flag in decode_frame(bytes(decoder_config.frame_length),decoder_config).flags:
-        key = f'{flag.register.lower()}_{flag.bit}'
+        key = flag_key(flag.register,flag.bit)
         result.append(item('binary_sensor', key, flag.label.replace('_', ' '),
                            "{{ value_json.flags['"+key+"'] }}", payload_on='1', payload_off='0'))
-    for labels in decoder_config.definitions[1].values():
-        for label in labels:
+    for register,labels in decoder_config.definitions[1].items():
+        for bit,label in enumerate(labels):
             code = label.split()[0]
+            if legacy:code=f'{register.lower()}_{bit}_{int(code)}'
             extra = {'device_class': 'problem'}
             if 'Not Used' in label: extra['enabled_by_default'] = False
             result.append(item('binary_sensor', f'dtc_{code}', 'Stored DTC '+label,
@@ -161,6 +181,9 @@ class MQTTPublisher:
         c1500=self.decoder_config.profile=='1227747'
         self.device_id='aldlai_c1500' if c1500 else DEVICE_ID
         self.base='aldlai/c1500' if c1500 else BASE
+        if self.decoder_config.data_standard.startswith('legacy_'):
+            self.device_id='aldlai_'+self.decoder_config.data_standard
+            self.base='aldlai/'+self.decoder_config.data_standard
         self.close_topic=self.base+'/command/close'
         self.app_availability=self.base+'/app/availability'
         self.on_close = on_close

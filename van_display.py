@@ -72,7 +72,7 @@ DTC_NAMES = {
 
 
 def dtc_text(snapshot):
-    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label) if snapshot.profile!="1227747" else t.label}'
+    return ';  '.join(f'{t.code}: {DTC_NAMES.get(t.code, t.label) if snapshot.profile=="16144288" else t.label}'
                       for t in sorted(snapshot.trouble_codes, key=lambda t: t.code)) or 'NONE'
 
 
@@ -122,6 +122,9 @@ def flag_relevance(snapshot):
     Idle-only labels follow the ECM idle indication, not an RPM guess.
     Unexpected asserted TCC/A-C-disable states remain visible.
     """
+    if snapshot.data_standard.startswith('legacy_'):
+        return ['not used' not in f.label.lower() and not (
+            f.register=='MCUIO3 (Not in 10k mode)' and not snapshot.raw[0]&0x20) for f in snapshot.flags]
     running=snapshot.rpm > 0
     idle=running and bool(snapshot.raw_fields['MW2'] & 0x80)
     park_neutral=bool(snapshot.raw_fields['MCU2IO'] & 0x10)
@@ -146,6 +149,17 @@ def flag_relevance(snapshot):
 
 
 def display_values(snapshot, latest=False):
+    if snapshot.data_standard.startswith('legacy_'):
+        from g2500_aldl.legacy import sensor_unit
+        values=[]
+        for name,value in snapshot.sensors.items():
+            unit=sensor_unit(snapshot.data_standard,name)
+            text='—' if value is None else str(value) if isinstance(value,int) else f'{value:.3f}'
+            if value is not None and latest:
+                text+=' '+unit if unit else ''
+                if name=='O2':text+=' lean' if value<.45 else ' rich' if value>.45 else ' reference'
+            values.append(text)
+        return values+[f.set for f in snapshot.flags]+[dtc_text(snapshot)]
     values = []
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
@@ -221,9 +235,11 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
 
 
 class VanDisplay:
-    def __init__(self, root, settings=None, offline=False, log_directory=None):
+    def __init__(self, root, settings=None, offline=False, log_directory=None,setup_only=False):
         self.root = root
-        self.offline=offline
+        self.setup_only=setup_only
+        self.resume_offline=offline
+        self.offline=offline or setup_only
         self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
         self.root.title(self.settings.title+' - FT232R - '+__version__)
@@ -233,28 +249,39 @@ class VanDisplay:
         self.root.geometry(f'{width//2}x{height-32}+{x+width//2}+{y}')
         self.fonts = {}
         self.root.after(100, self.place_window)
+        self.sidebar=tk.Frame(root,bg='#202020',width=190)
+        self.sidebar.pack(side='left',fill='y');self.sidebar.pack_propagate(False)
+        tk.Label(self.sidebar,text='ALDLai',bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w').pack(fill='x',padx=18,pady=(25,2))
+        tk.Label(self.sidebar,text='Vehicle diagnostics',bg='#202020',fg='#aaaaaa',font=('Segoe UI',-12),anchor='w').pack(fill='x',padx=18,pady=(0,26))
+        self.nav_buttons={};self.nav_indicators={}
+        for name,command in [('Dashboard',self.show_dashboard),('Config',self.configure_vehicle),
+                             ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+            row=tk.Frame(self.sidebar,bg='#202020');row.pack(fill='x',padx=8,pady=3)
+            indicator=tk.Frame(row,bg='#202020',width=3);indicator.pack(side='left',fill='y',pady=10)
+            button=tk.Button(row,text=name,command=command,bg='#202020',fg='#ffffff',
+                             activebackground='#383838',activeforeground='#ffffff',relief='flat',
+                             borderwidth=0,anchor='w',padx=12,pady=12,font=('Segoe UI',-15),takefocus=True)
+            button.pack(side='left',fill='x',expand=True)
+            self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
+        self.config_actions=tk.Frame(self.sidebar,bg='#202020')
+        tk.Label(self.sidebar,text=__version__+'\nFT232R · D2XX',bg='#202020',fg='#999999',
+                 font=('Segoe UI',-11),anchor='w',justify='left').pack(side='bottom',fill='x',padx=18,pady=18)
+        self.content=tk.Frame(root,bg='#202020');self.content.pack(side='left',fill='both',expand=True)
         # Give the footer its own measured layout space instead of painting it
         # against the canvas edge, where DPI/font descenders can be clipped.
-        self.footer=tk.Label(root,bg=BACKGROUND,fg=GREEN,anchor='w',justify='left',
+        self.footer=tk.Label(self.content,bg='#202020',fg=GREEN,anchor='w',justify='left',
                              font=('Consolas',-14),padx=8,pady=6)
         self.footer.pack(side='bottom',fill='x')
         self.footer.configure(cursor='hand2')
         self.footer.bind('<Button-1>',self.open_log_folder)
-        self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
+        self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
+        self.dashboard=tk.Frame(self.view_host,bg=BACKGROUND);self.dashboard.pack(fill='both',expand=True)
+        self.pages={'Dashboard':self.dashboard};self.config_view=None
+        self.canvas = tk.Canvas(self.dashboard, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
-        self.button_bar=tk.Frame(root,bg=BACKGROUND)
-        self.button_bar.place(relx=1.0,x=-10,y=4,anchor='ne')
-        self.clear_button=tk.Button(self.button_bar,text='Clear Faults',command=self.clear_faults,
-                                    bg='#808080',fg=GREEN,activebackground='#808080',
-                                    activeforeground=GREEN,relief='solid',borderwidth=1,
-                                    font=('Consolas',-14,'bold'),takefocus=True)
-        self.clear_button.pack(side='right',padx=(5,0))
-        self.specification_button=tk.Button(self.button_bar,text='Specification',
-                                    command=self.open_specification,
-                                    bg='#808080',fg=GREEN,activebackground='#808080',
-                                    activeforeground=GREEN,relief='solid',borderwidth=1,
-                                    font=('Consolas',-14,'bold'),takefocus=True)
-        self.specification_button.pack(side='right')
+        self.clear_button=self.nav_buttons['Clear Faults'];self.config_button=self.nav_buttons['Config']
+        self.specification_button=self.nav_buttons['Specification']
+        self.show_page('Dashboard')
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
         self.messages = queue.Queue()
@@ -266,6 +293,7 @@ class VanDisplay:
         self.frame_count = 0
         self.latest_o2_voltage = None
         self.closing = False
+        self.restart_settings=None
         self.previous_log_errors=[]
         self.logger=WinALDLLogger(directory=log_directory,decoder_config=self.settings.decoder)
         self.start_mqtt()
@@ -276,11 +304,16 @@ class VanDisplay:
             except (OSError,ValueError):
                 self.messages.put(('recorded',None))
         threading.Thread(target=restore_history,daemon=True).start()
-        self.worker = threading.Thread(target=self.stop.wait,daemon=True) if offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
+        self.worker = threading.Thread(target=self.stop.wait,daemon=True) if self.offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
-        self.root.after(100,self.poll)
+        self.poll_timer=self.root.after(100,self.poll)
+        if setup_only:
+            self.configure_vehicle()
+            self.footer.configure(text='Choose your vehicle, then Save and connect. Settings: Documents/ALDLai/config.toml',fg='#aaaaaa')
+            for label,button in self.nav_buttons.items():
+                if label!='Config':button.configure(state='disabled')
 
     def start_mqtt(self):
         self.mqtt=None
@@ -334,6 +367,19 @@ class VanDisplay:
             pass
 
     def rows(self):
+        if self.settings.decoder.data_standard.startswith('legacy_'):
+            from g2500_aldl.legacy import profile,NAMES
+            p=profile(self.settings.decoder.data_standard)
+            rows=[('section','FAULT CODES'),('dtc','DTC',''),('section','DECODED SENSOR DATA - WinALDL interpretation')]
+            for i,name in enumerate(p['sensors']):
+                rows.append(('data',name.replace('_',' '),NAMES.get(name,(name,''))[0],i))
+            rows.append(('section','STATUS FLAGS - green=1; red ring=0; gray=N/A'))
+            for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
+                short=f'{reg.split(" (")[0]} b{bit}'
+                if reg=='MW2' and bit==2:short='MW2 DRP'
+                if reg=='MWAF1' and bit==6:short='MWAF1 RICH'
+                rows.append(('flag',short,label.replace('_',' ').replace('Flag','').strip(),len(p['sensors'])+i))
+            return rows
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
         # Keep source indices explicit so display ordering never changes decoding
@@ -394,11 +440,12 @@ class VanDisplay:
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
         self.text(10,61,'Newest at left; older at right.  |  '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
-        acronym_width=max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag','derived'))+14
+        acronym_width=min(w*.20,max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag','derived'))+14)
         name_measure=tkfont.Font(font=name_font)
-        name_width=max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag','derived'))+14
+        name_width=min(w*.35,max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag','derived'))+14)
         nominal_width=max(measure.measure('NOMINAL'),
                           max(measure.measure(v) for v in SENSOR_NOMINALS))+14
+        nominal_width=min(nominal_width,w*.18)
         nominal_start=acronym_width+name_width
         start=nominal_start+nominal_width
         value_width=max(80,measure.measure('0.97 V rich')+14,measure.measure('255 counts')+14)
@@ -432,7 +479,8 @@ class VanDisplay:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
-                nominal=('' if self.settings.decoder.profile=='1227747' else '46.7-100 %') if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
+                legacy=self.settings.decoder.data_standard.startswith('legacy_')
+                nominal='' if legacy else (('' if self.settings.decoder.profile=='1227747' else '46.7-100 %') if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row])
                 if row[0]=='flag' and row[1]=='MW2 DRP':
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
@@ -456,7 +504,11 @@ class VanDisplay:
                         radius=min(8,row_height*0.28)
                         cx=start+(j+0.5)*value_width
                         cy=yy+row_height/2
-                        relevant=self.history[j][3][value_row-len(SENSORS)]
+                        if legacy:
+                            from g2500_aldl.legacy import profile
+                            count=len(profile(self.settings.decoder.data_standard)['sensors'])
+                        else:count=len(SENSORS)
+                        relevant=self.history[j][3][value_row-count]
                         fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000'
                         outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH' else (GREEN if value else '#ff3030')
                         if not relevant: fill=outline=IRRELEVANT
@@ -493,6 +545,7 @@ class VanDisplay:
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
         if self.previous_log_errors:log_text+='  |  EARLIER LOG: '+self.previous_log_errors[-1]
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
+        if self.setup_only:log_text='Choose your vehicle, then Save and connect. Settings: Documents/ALDLai/config.toml'
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
                               font=('Consolas',-max(8,size-2)))
 
@@ -532,15 +585,15 @@ class VanDisplay:
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
                                          flag_relevance(snapshot),
-                                         self.drp_average.add(received,bool(snapshot.raw_fields['MW2'] & 4))))
+                                         self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4))))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()
                 self.frame_times.append(received)
                 self.last_frame=received;self.frame_count+=1
-                self.status=f'LIVE  |  {"AUTO " if self.settings.auto_profile else ""}{self.settings.decoder.data_standard.upper()} / {len(snapshot.raw)} bytes  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
+                self.status=f'LIVE  |  {"AUTO " if self.settings.auto_profile else ""}{self.settings.decoder.display_name} / {len(snapshot.raw)} bytes  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
-        self.root.after(250,self.poll)
+        self.poll_timer=self.root.after(250,self.poll)
 
     def restore_recorded(self,saved):
         # A slow disk read must never replace live data already received.
@@ -554,18 +607,23 @@ class VanDisplay:
             self.history.appendleft((saved.timestamp(row).split(' ')[1],
                                      display_values(snapshot),display_values(snapshot,latest=True),
                                      flag_relevance(snapshot),
-                                     average.add(row.time_seconds,bool(snapshot.raw_fields['MW2'] & 4))))
+                                     average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4))))
         self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
 
     def open_specification(self):
+        if self.settings.decoder.data_standard.startswith('legacy_'):
+            from g2500_aldl.legacy import profile
+            from g2500_aldl.vehicle_catalog import REFERENCE
+            p=profile(self.settings.decoder.data_standard)
+            self.show_text_page('Specification','Specification',
+                'WinALDL 1.10a family: '+p['name']+'\n\n'+REFERENCE['notes'].get(str(p['index']),'')+
+                '\n\nSource: https://winaldl.joby.se/aldldata.htm\n\nThese are WinALDL interpretations; confirm the installed ECM and calibration.')
+            return
         from pathlib import Path
-        import subprocess
         path=Path(__file__).resolve().parent/'research'/('A058.DS' if self.settings.decoder.profile=='1227747' else 'A179.DS')
         try:
             if not path.is_file():raise FileNotFoundError(f'Specification not found: {path}')
-            # .DS may have no Windows association; open this text specification
-            # explicitly in Notepad instead of relying on a file association.
-            subprocess.Popen(['notepad.exe',str(path)])
+            self.show_text_page('Specification','Specification',path.read_text(encoding='utf-8',errors='replace'),monospace=True)
         except OSError as exc:
             messagebox.showerror('Specification',str(exc),parent=self.root)
 
@@ -580,12 +638,12 @@ class VanDisplay:
             messagebox.showerror('Open log folder',str(exc),parent=self.root)
 
     def clear_faults(self):
-        if self.settings.decoder.profile=='1227747':
-            messagebox.showinfo('Clear Faults','This read-only connection cannot clear ECM codes electronically. Use the factory procedure for your installed C1500 ECM; the G2500 fuse instructions do not apply automatically.',parent=self.root)
+        if self.settings.vehicle.get('model')!='G2500 Vandura':
+            self.show_text_page('Clear Faults','Clear Faults','This read-only connection cannot clear ECM codes electronically. Use the factory procedure for your installed ECM; the G2500 fuse instructions do not apply automatically.')
             return
         # No verified electronic erase operation on this van's 160-baud path.
         # Keep the actual ECM-reported bits visible; never clear them locally.
-        messagebox.showinfo('Clear Faults - manual ECM reset required',
+        self.show_text_page('Clear Faults','Clear Faults - manual ECM reset required',
             'This FT232R / 160-baud connection has no supported electronic '
             'clear-code command. This button does not erase ECM memory.\n\n'
             '1. Stop the engine and turn the ignition OFF.\n'
@@ -599,10 +657,11 @@ class VanDisplay:
             'when an intermittent fault disappears.\n\n'
             'Resetting ECM memory also resets learned fuel corrections. '
             'The dashboard continues logging and only updates codes from received data.',
-            parent=self.root)
+            )
 
     def close(self):
         if self.closing:return
+        if getattr(self,'poll_timer',None):self.root.after_cancel(self.poll_timer)
         self.closing=True;self.stop.set();self.status='Disconnecting FT232R...';self.paint()
         if self.mqtt is not None: self.mqtt.request_close()
         self.await_close()
@@ -612,11 +671,51 @@ class VanDisplay:
         else:
             self.logger.request_close()
             if self.logger.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
-                self.root.destroy()
+                if getattr(self,'restart_settings',None) is not None:
+                    root=self.root;settings=self.restart_settings
+                    for widget in root.winfo_children():widget.destroy()
+                    self.__init__(root,settings=settings,offline=self.resume_offline,log_directory=self.log_directory)
+                else:self.root.destroy()
             else:
                 self.status='Saving and closing log file...'
                 self.paint()
                 self.root.after(50,self.await_close)
+
+    def configure_vehicle(self):
+        if self.closing:return
+        from g2500_aldl.selection import build_chooser
+        if self.config_view is None:
+            self.config_view=build_chooser(self.view_host,on_save=self.apply_vehicle,
+                on_cancel=self.close if self.setup_only else self.show_dashboard,actions_parent=self.config_actions)
+            self.pages['Config']=self.config_view
+        self.show_page('Config')
+
+    def apply_vehicle(self,application):
+        self.restart_settings=AppConfig.load()
+        self.close()
+
+    def show_page(self,name):
+        for page in self.pages.values():page.pack_forget()
+        self.pages[name].pack(fill='both',expand=True)
+        for label,button in self.nav_buttons.items():
+            button.configure(bg='#333333' if label==name else '#202020')
+            self.nav_indicators[label].configure(bg='#60cdff' if label==name else '#202020')
+        self.config_actions.pack_forget()
+        if name=='Config':self.config_actions.pack(fill='x',padx=14,pady=18)
+
+    def show_dashboard(self):self.show_page('Dashboard')
+
+    def show_text_page(self,name,title,text,monospace=False):
+        if name in self.pages:self.pages[name].destroy()
+        frame=tk.Frame(self.view_host,bg='#202020',padx=24,pady=24)
+        tk.Label(frame,text=title,bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w').pack(fill='x',pady=(0,20))
+        area=tk.Frame(frame,bg='#202020');area.pack(fill='both',expand=True)
+        body=tk.Text(area,wrap='word',bg='#2b2b2b',fg='#ffffff',relief='flat',padx=18,pady=18,
+                     font=('Consolas' if monospace else 'Segoe UI',-15))
+        scroll=tk.Scrollbar(area,command=body.yview);scroll.pack(side='right',fill='y')
+        body.configure(yscrollcommand=scroll.set);body.pack(side='left',fill='both',expand=True)
+        body.insert('1.0',text);body.configure(state='disabled')
+        self.pages[name]=frame;self.show_page(name)
 
 
 def main():
@@ -632,7 +731,8 @@ def main():
         pass
     root=tk.Tk()
     try:
-        VanDisplay(root)
+        from g2500_aldl.selection import selection_required
+        VanDisplay(root,setup_only=selection_required())
         root.mainloop()
     except Exception as exc:
         messagebox.showerror('ALDLai startup',f'Unable to open ALDLai:\n{exc}\n\nCheck Documents/ALDLai/config.toml and folder permissions.',parent=root)

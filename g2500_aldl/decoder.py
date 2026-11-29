@@ -31,18 +31,36 @@ class DecoderConfig:
 
     @property
     def frame_length(self):
+        if self.data_standard.startswith('legacy_'):
+            from .legacy import profile
+            return len(profile(self.data_standard)['fields'])
         return 20 if self.data_standard in ('a058','winaldl1227747') else 23
 
     @property
     def profile(self):
+        if self.data_standard.startswith('legacy_'):return self.data_standard
         return '1227747' if self.frame_length==20 else PROFILE
+
+    @property
+    def fields(self):
+        if self.data_standard.startswith('legacy_'):
+            from .legacy import profile
+            return tuple(profile(self.data_standard)['fields'])
+        return FIELDS[:self.frame_length]
 
     @property
     def definitions(self):
         return stream_definitions(self.data_standard)
 
+    @property
+    def display_name(self):
+        if self.data_standard.startswith('legacy_'):
+            from .legacy import profile
+            return 'WinALDL '+profile(self.data_standard)['name']
+        return self.data_standard.upper()
+
     def __post_init__(self):
-        if self.data_standard not in ('winaldl','a179','a058','winaldl1227747'):
+        if self.data_standard not in ('winaldl','a179','a058','winaldl1227747',*(f'legacy_{n}' for n in range(14))):
             raise ValueError('Unknown decoding standard')
         lo, hi = self.tps_min_voltage, self.tps_max_voltage
         if not all(isinstance(v, (int, float)) and isfinite(v) for v in (lo, hi)):
@@ -157,6 +175,10 @@ class Snapshot:
 
 
 def stream_definitions(standard):
+    if standard.startswith('legacy_'):
+        from .legacy import profile
+        p=profile(standard)
+        return p['flags'],p['dtcs']
     if standard=='a058':return a058.FLAG_LABELS,a058.DTC_LABELS
     if standard=='winaldl1227747':return a058.LEGACY_FLAGS,a058.LEGACY_DTCS
     return FLAG_LABELS,DTC_LABELS
@@ -196,6 +218,9 @@ def decode_frame(payload: bytes | bytearray | memoryview,
         raise TypeError('config must be DecoderConfig')
     if len(raw) != config.frame_length:
         raise ValueError(f'Expected {config.frame_length} decoded bytes, got {len(raw)}')
+    if config.data_standard.startswith('legacy_'):
+        from .legacy import decode
+        return decode(raw,config)
     a179=config.data_standard=='a179'
     a58=config.data_standard=='a058'
     temp = _f32(interpolate_coolant(raw[4], a058.COOLANT_TABLE if a58 else COOLANT_TABLE)) if a179 or a58 else coolant_temperature(raw[4])

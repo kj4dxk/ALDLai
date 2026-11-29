@@ -11,6 +11,10 @@ def smoke_test(output):
     try:
         import tkinter as tk
         from . import __version__, decode_frame
+        from .decoder import DecoderConfig
+        from .legacy import PROFILES
+        from .selection import selection_required,save_selection
+        from .vehicle_catalog import APPLICATIONS
         from .configuration import ensure_user_configuration, AppConfig, read_toml
         from .ftdi import D2XXAPI
         from .logs import read_winaldl_log
@@ -23,6 +27,15 @@ def smoke_test(output):
             settings=AppConfig.load(config_path)
             assert settings.serial_number=='auto'
             assert 'mqtt' not in read_toml(config_path)
+            assert selection_required(config_path)
+            chosen=next(a for a in APPLICATIONS if 'G2500 Vandura' in a.description)
+            save_selection(chosen,config_path)
+            assert not selection_required(config_path)
+            for profile in PROFILES:
+                cfg=DecoderConfig(data_standard='legacy_'+str(profile['index']))
+                sample=decode_frame(bytes(cfg.frame_length),cfg)
+                assert len(sample.sensors)==len(profile['sensors'])
+                assert discovery_messages(MQTTConfig('localhost','test','test'),cfg)
             assert hasattr(mqtt,'CallbackAPIVersion')
             assert len(discovery_messages(MQTTConfig('localhost','test','test')))==67
             resources=Path(__file__).resolve().parents[1]
@@ -30,6 +43,7 @@ def smoke_test(output):
                 report['build']=json.loads((resources/'build-info.json').read_text(encoding='utf-8'))
                 assert (resources/'python311.dll').is_file()
             for name in ('research/A179.DS','research/A058.DS',
+                         'g2500_aldl/legacy_profiles.json','g2500_aldl/applicability.json',
                          'LICENSING.md','LICENSE-ORIGINAL-CC-BY-SA-3.0.txt'):
                 assert (resources/name).is_file(), name
             root=tk.Tk()
@@ -55,6 +69,12 @@ def smoke_test(output):
                 ui.messages.put(('frame',('12:00:01',sample,now)))
             root.after(500,lambda:switch(20))
             root.after(1000,lambda:switch(23))
+            def navigation():
+                ui.configure_vehicle()
+                assert ui.config_view.winfo_manager()=='pack'
+                assert not ui.dashboard.winfo_manager()
+                ui.show_dashboard()
+            root.after(1200,navigation)
             def finish():
                 report['gui_visible']=bool(root.winfo_ismapped())
                 report['frames_displayed']=ui.frame_count
@@ -68,7 +88,8 @@ def smoke_test(output):
             assert all(group[0].snapshot.rpm==750 for group in rows)
             assert ui.logger.done.is_set()
             report.update(version=__version__,first_run_config=True,mqtt_bundled=True,
-                          log_round_trip=True,graceful_close=True,profile_switches=2)
+                          log_round_trip=True,graceful_close=True,profile_switches=2,
+                          decoder_families=len(PROFILES),config_navigation=True,selection_persistence=True)
             try:
                 devices=D2XXAPI().list_devices()
                 report['driver_available']=True

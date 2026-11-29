@@ -10,17 +10,21 @@ Windows normally obtains it automatically. If the driver is missing, use the
 official driver from https://ftdichip.com/drivers/d2xx-drivers/ . The EXE does not
 install drivers, change your COM configuration, or require a COM-port setting.
 
-First run creates Documents/ALDLai/config.toml and vehicle profiles if absent.
-It selects the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 profile and automatically
-uses the one available FT232R. Multiple cables require an explicit USB serial
-in config.toml. Existing settings and profiles are never overwritten.
-The dashboard automatically selects between the known 23-byte A179 G2500 and
-20-byte A058 C1500 profiles after three consecutive frames of matching length
-and PROM ID. Profile changes start separate logs and matching MQTT topics.
-This assumes only these two applications; it does not identify the physical ECU.
-Confirm the installed ECM/PROM and stream. Set [transport] auto_profile = false
-to keep the saved active_profile fixed. The saved profile also controls the
-recorded-data view at startup and is never changed automatically.
+First run shows Config in the right pane, with navigation on the left.
+Choose year, engine size, and the matching vehicle application / ECU. The
+website's application list and bit notes are shown below the choices. Confirm
+your installed ECM/PROM: year and engine alone do not uniquely identify a stream.
+Save and connect stores the choice in Documents/ALDLai/config.toml. Setup only
+appears again if that file is moved, renamed, or deleted, or Config is clicked.
+All 14 original WinALDL 1.10a families are implemented; the separately researched
+A179 G2500 and A058 C1500 interpretations remain available. G2500 is preselected.
+The saved selection takes precedence over active_profile and disables the old
+two-family automatic guess. Frame length alone cannot distinguish all families.
+One FT232R is selected automatically. Multiple cables require an explicit USB
+serial in config.toml. Existing transport and MQTT settings are preserved.
+Changing ECU closes the previous log and USB handle, then reconnects using the
+new selection. Dashboard, Config, Specification, and Clear Faults switch the
+right-pane content; logging continues while browsing configuration and help.
 
 MQTT is optional and disabled in fresh configurations. To enable it, add your
 own [mqtt] section to config.toml. No account credentials are embedded.

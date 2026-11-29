@@ -6,11 +6,20 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.29.0111**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+
+**Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
+Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
+application/ECU choices in the right pane, including the original website's
+application and bit notes. **Save and connect** remembers the selection in
+`Documents/ALDLai/config.toml`. Moving, renaming, or deleting that file brings
+setup back on the next launch. [Decoder coverage and validation](docs/WinALDL-Profiles.md).
+
+![ALDLai Config page with Windows Settings style sidebar, year and engine choosers, ECU applications, and source notes](docs/images/config-page.png)
 
 ![ALDLai dashboard showing decoded sensors, fault codes, status indicators, and sample history](docs/images/aldlai-dashboard.png)
 
-*The dashboard displaying recorded test-drive data while waiting for a live connection. Click the image for full resolution.*
+*Dashboard data from a recorded test drive. The Config screenshot above shows the current sidebar layout.*
 
 ## FT232R cable and ALDL pinout
 
@@ -78,9 +87,9 @@ prove the absence of a resistor elsewhere in the cable.
 A058 / ECM 1227747 / mask $42 for the 1991 GMC C1500 2WD 5.7L TBI / 700R4 application. The
 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile now has an implemented 20-byte
 decoder, checked against published stream definitions and WinALDL's original
-1227747 numeric decoder. His installed ECM/PROM and actual stream still need
+1227747 numeric decoder. The installed ECM/PROM and actual stream still need
 confirmation; implementation and simulated tests do not establish vehicle fit.
-The G2500 23-byte profile remains the default.
+The G2500 application is preselected in first-run setup; confirm it before connecting.
 
 ### 1. Download and run (Windows x64)
 
@@ -94,8 +103,10 @@ required; Windows normally installs it automatically. If missing, obtain it from
 [FTDI](https://ftdichip.com/drivers/d2xx-drivers/). A generic USB serial cable
 alone is not an ALDL electrical interface. The EXE does not install USB drivers.
 
-On first run the app creates `Documents/ALDLai/config.toml` and profiles with
-G2500 decoding selected, MQTT disabled, and `serial_number = "auto"`. Exactly
+On first run the app opens **Config** without connecting to the cable. Choose
+year, engine size, and the matching application/ECU, then **Save and connect**.
+Setup creates `Documents/ALDLai/config.toml` and profiles with
+MQTT disabled and `serial_number = "auto"`. Exactly
 one available FT232R is selected automatically. Existing files are preserved.
 With no cable or driver, the dashboard still opens and displays connection status.
 The executable is unsigned; Windows may display a download/security prompt.
@@ -120,9 +131,12 @@ The EXE creates an `ALDLai` folder there automatically. For manual setup, copy:
 Edit `config.toml` in a text editor. Set `[transport].serial_number` to your cable's
 USB serial (or keep `"auto"` for one FT232R); retain `backend = "ft232r_d2xx"` and `baudrate = 4800`.
 The 4800 setting is the UART sampling mode for the 160-baud vehicle stream.
-Set `active_profile` to choose the startup/recorded-data profile: `profiles/1227747.toml` for a confirmed 1991 GMC C1500 2WD 5.7L TBI / 700R4 with ECM 1227747/$42,
-or `profiles/16146299.toml` for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4. The C1500's profile uses `data_standard = "a058"`
-and `frame_bytes = 20`. Keep the installed ECM/PROM verification fields truthful.
+The **Config** page saves `[selection]`, which controls the selected decoder and
+startup recording view. It takes precedence over the older `active_profile`
+setting. Your original transport settings and optional MQTT credentials are
+preserved. Choosing a vehicle disables the old two-profile automatic guess:
+many of the new ECU families share the same frame length. Use **Config** again
+to change ECU. Keep installed ECM/PROM verification fields truthful.
 
 Home Assistant is optional. To use it, put your own broker address and credentials
 in the `[mqtt]` section. To run without MQTT, remove the entire `[mqtt]` section;
@@ -177,10 +191,12 @@ Windows and its FTDI D2XX driver are required for direct USB. Python 3.10+ is ne
 
 See [README.txt](README.txt) for detailed operation and [the tab legend](docs/WinALDL-Legend.txt) for sample names and acronyms. Extraction evidence is in `research/`.
 
-## Automatic selection between the two known profiles
+## Legacy two-profile detector (core/API)
 
-The dashboard defaults to `[transport] auto_profile = true` (also when the key is
-absent). Three consecutive complete frames with the same length and PROM ID select:
+The earlier detector remains available to core/API callers and legacy configurations
+without `[selection]`. The current UI requires an explicit saved choice and keeps
+that decoder fixed. For the legacy detector, three consecutive complete frames
+with the same length and PROM ID select:
 
 | Frame length | Known profile | Decoder |
 | --- | --- | --- |
@@ -196,7 +212,7 @@ A confirmed change closes the previous log and MQTT publisher, starts a new log
 with matching decoder metadata, changes MQTT discovery/device topics, clears old
 history, and updates the dashboard's labels and specification. The saved startup
 profile and both profiles' calibrations are preserved. Earlier log errors remain
-visible. Set `auto_profile = false` to keep the selected profile fixed.
+visible. The Config page disables this detector when saving a vehicle selection.
 
 This deliberately assumes only these two known applications. Frame length and
 PROM ID do not uniquely identify an ECM service number or exclude other GM stream

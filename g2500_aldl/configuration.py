@@ -45,7 +45,7 @@ def profile_details(profile_path):
     if profile.get('format_version') != 1:
         raise ValueError('Unsupported ALDLai profile version')
     decoder = profile['decoder']
-    if not decoder.get('implemented') or decoder['winaldl_profile'] not in ('16144288','1227747'):
+    if not decoder.get('implemented'):
         raise ValueError('This vehicle profile requires a decoder not implemented by this core')
     selected = DecoderConfig(decoder['tps_min_voltage'],decoder['tps_max_voltage'],decoder.get('data_standard','a179'))
     if selected.profile != decoder['winaldl_profile']:
@@ -84,6 +84,21 @@ class AppConfig:
             raise ValueError('Invalid FT232R transport settings')
         auto=transport.get('auto_profile',True)
         if type(auto) is not bool:raise ValueError('auto_profile must be true or false')
+        if selection:=data.get('selection'):
+            from .vehicle_catalog import APPLICATIONS
+            match=next((a for a in APPLICATIONS if a.year==selection.get('year') and a.engine==selection.get('engine')
+                        and a.description==selection.get('application') and a.standard==selection.get('data_standard')),None)
+            if match is None:raise ValueError('Unknown saved vehicle selection; open Config to choose again')
+            selected=DecoderConfig(selected.tps_min_voltage,selected.tps_max_voltage,match.standard)
+            if 'G2500 Vandura' in match.description or 'GMC C1500 2WD' in match.description:
+                profile_path=path.parent/'profiles'/('16146299.toml' if match.standard=='a179' else '1227747.toml')
+                profile,known=profile_details(profile_path)
+                selected=DecoderConfig(known.tps_min_voltage,known.tps_max_voltage,match.standard)
+            else:
+                profile_path=path
+                profile={'vehicle':dict(year=match.year,make='GM',model=match.description,engine=match.engine),
+                         'ecu':dict(service_number=match.ecu,physically_verified=False,datastream=match.standard)}
+            auto=False
         return cls(profile_path,profile['vehicle'],profile['ecu'],selected,serial,baud,auto)
 
     def for_frame_length(self,length):
