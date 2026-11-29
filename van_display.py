@@ -581,6 +581,8 @@ class VanDisplay:
                 elif row[0]=='derived':nominal='' if self.settings.decoder.profile=='1227747' else '46.7-100 %'
                 elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
+                mirror_nominal=not unused and row[0]=='flag' and nominal=='' and bool(self.history)
+                if mirror_nominal:nominal='1' if self.history[0][2][value_row] else '0'
                 if not unused and row[0]=='flag' and is_reference_pulse(row[2]):
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
@@ -594,8 +596,13 @@ class VanDisplay:
                     cx=nominal_start+nominal_width/2
                     cy=yy+row_height/2
                     on=nominal=='1'
-                    c.create_text(cx,cy,text='🟢' if on else '⭕',
-                                  font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if on else '#ff0000')
+                    if mirror_nominal:
+                        if legacy:
+                            from g2500_aldl.legacy import profile
+                            count=len(profile(self.settings.decoder.data_standard)['sensors'])
+                        else:count=len(SENSORS)
+                        self.draw_binary(cx,cy,on,self.history[0][3][value_row-count],row[4:6]==('MWAF1',6),row_height)
+                    else:self.draw_binary(cx,cy,on,True,False,row_height)
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(0 if unused else min(columns,len(self.history))):
@@ -610,15 +617,7 @@ class VanDisplay:
                         else:count=len(SENSORS)
                         relevant=self.history[j][3][value_row-count]
                         rich_bit=row[4:6]==('MWAF1',6)
-                        fill=(O2_RICH if rich_bit else GREEN) if value else '#000000'
-                        outline=(O2_RICH if value else O2_LEAN) if rich_bit else (GREEN if value else '#ff3030')
-                        if not relevant: fill=outline=IRRELEVANT
-                        if relevant and not rich_bit:
-                            c.create_text(cx,cy,text='🟢' if value else '⭕',
-                                          font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if value else '#ff0000')
-                        else:
-                            c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                          fill=fill,outline=outline,width=2)
+                        self.draw_binary(cx,cy,value,relevant,rich_bit,row_height)
                     else:
                         color=GREEN
                         if row[1]=='O2':
@@ -651,6 +650,18 @@ class VanDisplay:
         if self.setup_only:log_text='Choose your vehicle, then Save and connect. Settings: config.toml beside the EXE'
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
                               font=('Consolas',-max(self.touch_target*14//48,size-2)))
+
+    def draw_binary(self,cx,cy,value,relevant,rich_bit,row_height):
+        """Shared circle convention for latest/history and mirrored nominals."""
+        radius=min(8,row_height*0.28)
+        if relevant and not rich_bit:
+            self.canvas.create_text(cx,cy,text='🟢' if value else '⭕',
+                font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if value else '#ff0000')
+        else:
+            fill=(O2_RICH if rich_bit else GREEN) if value else '#000000'
+            outline=(O2_RICH if value else O2_LEAN) if rich_bit else (GREEN if value else '#ff3030')
+            if not relevant:fill=outline=IRRELEVANT
+            self.canvas.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,fill=fill,outline=outline,width=2)
 
     def data_status_color(self):
         flowing=self.link_connected and self.recorded_history is None and self.last_frame is not None and time.monotonic()-self.last_frame<=4
