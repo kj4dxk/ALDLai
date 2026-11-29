@@ -74,9 +74,11 @@ class MapTests(unittest.TestCase):
                 self.assertIn('-14.1%',labels)
                 self.assertIn('nominal 0 %',view.info.cget('text'))
                 colors=[view.canvas.itemcget(i,'fill') for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle']
-                self.assertEqual(colors.count('#39ff14'),1)
+                from g2500_aldl.map_colors import cell_colors
+                self.assertEqual(colors.count(cell_colors('BLM',(110/128-1)*100,True)[0]),1)
                 with patch('g2500_aldl.map_view.time.monotonic',return_value=time.monotonic()+3):view.refresh()
-                self.assertFalse(any(view.canvas.itemcget(i,'fill')=='#39ff14' for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle'))
+                colors=[view.canvas.itemcget(i,'fill') for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle']
+                self.assertEqual(colors.count(cell_colors('BLM',(110/128-1)*100)[0]),1)
             finally:root.destroy();self.finish(store)
 
     def test_storage_uses_exe_parent_not_current_directory(self):

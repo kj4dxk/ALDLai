@@ -3,6 +3,7 @@ import time
 import tkinter as tk
 from .maps import RPM_BINS,MAP_BINS,METRICS
 from .fuel_trim import correction_percent
+from .map_colors import PALETTE,SCALES,cell_colors,contrast_text
 
 
 class MapView(tk.Frame):
@@ -18,6 +19,8 @@ class MapView(tk.Frame):
             button.pack(side='left',padx=3,pady=5);self.buttons[metric]=button
         self.info=tk.Label(self,bg='#050909',fg='#ffffff',anchor='w',justify='left',wraplength=700,font=('Segoe UI',11))
         self.info.pack(fill='x',padx=8,pady=6)
+        self.legend=tk.Canvas(self,height=58,bg='#050909',highlightthickness=0)
+        self.legend.pack(fill='x',padx=8)
         area=tk.Frame(self,bg='#050909');area.pack(fill='both',expand=True)
         self.canvas=tk.Canvas(area,bg='#050909',highlightthickness=0)
         ys=tk.Scrollbar(area,orient='vertical',command=self.canvas.yview,width=32)
@@ -38,9 +41,16 @@ class MapView(tk.Frame):
         self.info.configure(text=f'{key[0].upper()} / PROM {key[1]} — observed {self.metric} '+
             ('sample counts' if self.metric=='Samples' else 'averages')+
             (' (% fuel correction; nominal 0 %)' if trim else f' ({METRICS[self.metric][1]})')+
-            '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now.\n'+
+            '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
+        low,high,unit=SCALES[self.metric]
+        legend=self.legend;legend.delete('all');sw=max(1,legend.winfo_width()/len(PALETTE))
+        for i,color in enumerate(PALETTE):
+            legend.create_rectangle(i*sw,0,(i+1)*sw,26,fill=color,outline='')
+            value=low+(high-low)*i/len(PALETTE)
+            legend.create_text((i+.5)*sw,13,text=f'{value:.1f}',fill=contrast_text(color),font=('Consolas',10))
+        legend.create_text(0,43,anchor='w',text=f'{low:g} to {high:g} {unit}; end colors include values beyond scale',fill='#ffffff',font=('Segoe UI',10))
         c=self.canvas;c.delete('all');cw=max(76,(c.winfo_width()-90)/11);rh=48;left=90;now=time.monotonic()
         c.create_text(8,24,text='RPM / kPa',fill='#ffffff',anchor='w',font=('Segoe UI',10))
         for col in range(len(MAP_BINS)-1):
@@ -50,12 +60,14 @@ class MapView(tk.Frame):
             c.create_text(5,y+rh/2,text=f'{RPM_BINS[row]}–{RPM_BINS[row+1]}',fill='#ffffff',anchor='w',font=('Segoe UI',10))
             for col in range(len(MAP_BINS)-1):
                 cell=f'{row},{col}';entry=cells.get(cell);inverted=now-flashes.get(cell,float('-inf'))<1.1
-                bg,fg=('#39ff14','#050909') if inverted else ('#050909','#39ff14')
-                x=left+col*cw
-                c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
+                value=None
                 if entry:
                     value=entry['count'] if self.metric=='Samples' else entry['sum']/entry['count']
                     if trim:value=correction_percent(value)
+                bg,fg=cell_colors(self.metric,value,inverted)
+                x=left+col*cw
+                c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
+                if entry:
                     text=(f'{value:+.1f}%' if value else '0.0%') if trim else str(value) if self.metric=='Samples' else f'{value:.3f}' if self.metric=='O2' else f'{value:.1f}'
                     c.create_text(x+cw/2,y+rh/2,text=text,fill=fg,font=('Consolas',13))
         c.configure(scrollregion=(0,0,left+(len(MAP_BINS)-1)*cw,(len(RPM_BINS))*rh))

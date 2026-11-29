@@ -68,3 +68,9 @@ INT and BLM are displayed and published as fuel correction percentages:
 (counts / 128 - 1) * 100, with nominal 0%. Event counters remain counts.
 WinALDL logs and saved map accumulators retain original counts; loaded maps
 are converted for display so existing observations remain compatible.
+
+Map cells use the Lovelace ALDL weather-map palette: blue, cyan, green, yellow,
+orange, red, purple. Fixed display scales are -25% to +25% for INT/BLM, 0-1 V
+for O2, and 0-100 for sample counts. End colors include values outside those
+scales; numbers remain unclipped. Legends show the scale; colors are not
+diagnostic limits. Updating cells swap their normal background/text colors.
