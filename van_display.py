@@ -283,16 +283,16 @@ class VanDisplay:
         # or associates a history/nominal value with the wrong row.
         rich_index=next(i for i,r in enumerate(FLAG_ROWS) if r[:2]==('MWAF1',6))
         rich=FLAG_ROWS[rich_index]
-        michael=self.settings.decoder.profile=='1227747'
+        c1500=self.settings.decoder.profile=='1227747'
         for i,(name,full,_,_) in enumerate(SENSORS):
-            if michael and i>=13:continue
+            if c1500 and i>=13:continue
             rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
             if name=='O2':
                 rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
         for i,(register,bit,short,full) in enumerate(FLAG_ROWS):
             if i==rich_index:continue
-            if michael:
+            if c1500:
                 full=self.settings.decoder.definitions[0][register][bit].replace('_',' ')
                 short={('MW2',1):'MW2 ESC PE',('MWAF1',0):'MWAF1 FLOOD',
                        ('MWAF1',3):'MWAF1 4-3',('MWAF1',5):'MWAF1 OLD HIGH',

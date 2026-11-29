@@ -11,7 +11,7 @@ from g2500_aldl.mqtt import MQTTConfig, discovery_messages, snapshot_packet
 from g2500_aldl.configuration import AppConfig
 from van_display import VanDisplay, display_values, flag_relevance, FLAG_ROWS
 
-class MichaelDecoderTests(unittest.TestCase):
+class C1500DecoderTests(unittest.TestCase):
     def test_original_x86_numeric_oracle(self):
         fixture=Path(__file__).parent/'fixtures/1227747-binary-oracle.json'
         vectors=json.loads(fixture.read_text())['vectors']

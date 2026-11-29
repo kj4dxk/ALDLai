@@ -100,14 +100,14 @@ def snapshot_packet(snapshot):
 def discovery_messages(config, decoder_config=None):
     """Return stable topics/payloads for 16 readings, 24 flags, 24 DTCs, 2 summaries."""
     decoder_config=decoder_config or DecoderConfig()
-    michael=decoder_config.profile=='1227747'
-    device_id='aldlai_c1500' if michael else DEVICE_ID
-    base='aldlai/c1500' if michael else BASE
+    c1500=decoder_config.profile=='1227747'
+    device_id='aldlai_c1500' if c1500 else DEVICE_ID
+    base='aldlai/c1500' if c1500 else BASE
     app_availability=base+'/app/availability'
     device = {'identifiers': [device_id], 'name': 'ALDLai GMC G2500',
               'manufacturer': 'GMC', 'model': '1992 G2500 5.7L TBI / WinALDL 16144288'}
 
-    if michael:device.update(name='ALDLai GMC C1500',model='1991 C1500 5.7L TBI / 1227747 (provisional)')
+    if c1500:device.update(name='ALDLai GMC C1500',model='1991 C1500 5.7L TBI / 1227747 (provisional)')
 
     def item(domain, key, name, template, **extra):
         payload = {'name': name, 'unique_id': f'{device_id}_{key}',
@@ -118,7 +118,7 @@ def discovery_messages(config, decoder_config=None):
 
     result = []
     for key, name, unit, device_class in SENSORS:
-        if michael and key in ('switch_voltage','idle_rpm','scaled_tps_percent'):continue
+        if c1500 and key in ('switch_voltage','idle_rpm','scaled_tps_percent'):continue
         extra = {}
         if unit: extra['unit_of_measurement'] = unit
         if device_class: extra['device_class'] = device_class
@@ -158,9 +158,9 @@ class MQTTPublisher:
             raise ImportError('MQTT requires paho-mqtt 2.x; use the project environment')
         self.config = config
         self.decoder_config=decoder_config or DecoderConfig()
-        michael=self.decoder_config.profile=='1227747'
-        self.device_id='aldlai_c1500' if michael else DEVICE_ID
-        self.base='aldlai/c1500' if michael else BASE
+        c1500=self.decoder_config.profile=='1227747'
+        self.device_id='aldlai_c1500' if c1500 else DEVICE_ID
+        self.base='aldlai/c1500' if c1500 else BASE
         self.close_topic=self.base+'/command/close'
         self.app_availability=self.base+'/app/availability'
         self.on_close = on_close

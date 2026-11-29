@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026.11.28.2203
+
+- Identify the 1991 GMC C1500 2WD, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
+- Preserve decoder behavior, provisional ECM identification, and the active G2500 profile.
+
+Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+
 ## 2026.11.28.2146
 
 - Restore the newest compatible nonempty recording at dashboard startup.
@@ -11,7 +18,7 @@ Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
 
 ## 2026.11.28.2143
 
-- Implement A058 / 1227747 20-byte decoding for Michael's provisional C1500 profile.
+- Implement A058 / 1227747 20-byte decoding for the provisional 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile.
 - Reuse the existing conversion, snapshot, framing, logging, display and MQTT paths.
 - Preserve an explicit WinALDL 1227747 compatibility mode and document conflicts with published A058.
 - Hide unavailable sensors, keep metadata with logs, and separate C1500 MQTT discovery and close topics.
@@ -19,7 +26,7 @@ Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
 
 Validation: 58 tests run; 53 passed, 5 private-capture tests skipped. Numeric compatibility
 checked against 1,895 frames emulated through WinALDL's original 1227747 x86 decoder.
-No capture from Michael's truck is available yet. Source-only release.
+No capture from the 1991 GMC C1500 2WD 5.7L TBI / 700R4 is available yet. Source-only release.
 
 ## 2026.11.28.2053
 

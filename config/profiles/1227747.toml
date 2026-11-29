@@ -1,7 +1,6 @@
 format_version = 1
 
 [vehicle]
-owner = "Michael"
 year = 1991
 make = "GMC"
 model = "C1500"
@@ -9,7 +8,7 @@ drive = "2WD"
 engine = "5.7L TBI"
 transmission = "700R4"
 transmission_confirmed_by_owner = true
-notes = "Paul confirmed Michael has the same 700R4 transmission as his van."
+notes = "1991 GMC C1500 2WD, 5.7L TBI, 700R4 transmission."
 
 [ecu]
 service_number = "1227747"
