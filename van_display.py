@@ -146,7 +146,7 @@ class VanDisplay:
         self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.clear_button=tk.Button(root,text='Clear Faults',command=self.clear_faults,
-                                    bg='#102019',fg='#ffffff',activebackground='#18382a',
+                                    bg='#808080',fg=GREEN,activebackground='#808080',
                                     activeforeground=GREEN,relief='solid',borderwidth=1,
                                     font=('Consolas',-14,'bold'),takefocus=True)
         self.clear_button.place(relx=1.0,x=-10,y=4,anchor='ne')
