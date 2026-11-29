@@ -169,7 +169,7 @@ def discovery_messages(config, decoder_config=None):
         'availability_topic': app_availability, 'qos': 1, 'retain': False,
         'entity_category': 'config', 'message_expiry_interval': {'seconds': 10},
     }))
-    result.append((f'{config.discovery_prefix}/sensor/{device_id}/uptime/config', {
+    result.insert(len(result)-1,(f'{config.discovery_prefix}/sensor/{device_id}/uptime/config', {
         'name':'Uptime','unique_id':device_id+'_uptime','device':device,
         'state_topic':base+'/app/state','value_template':'{{ value_json.uptime }}',
         'availability_topic':app_availability,'expire_after':15,
