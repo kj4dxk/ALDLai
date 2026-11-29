@@ -23,6 +23,6 @@ This repository is private. No new redistribution license is asserted for WinALD
 
 ## Display-only van dashboard
 
-Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows all 23 raw fields, 16 converted sensor values and two status rows. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. The display does not log or transmit ECM commands.
+Run `pythonw van_display.py` from the repository folder. It automatically connects to FT232R FTVMY5QN through D2XX at 4800 baud, opens on the right half of the primary screen at full usable height, and shows 16 decoded sensor values and two status rows. Newest readings appear at the left of the history columns. There are no tabs, settings or input fields. Closing the window releases the USB handle. The display does not log or transmit ECM commands.
 
-The display shows 41 parameter/status rows; no rows are clipped or hidden. Individual flag bits are represented by their packed RAW bytes. Full-name labels use a font 25% smaller than the numeric font. Only the latest column includes units. Raw magnitude bytes are shown as percentages of the 0..255 encoding range (57 becomes 22.4%); this is not calibrated physical percentage. IDs, status bitfields, event counters and the count-based fuel trims remain numeric.
+The display shows only decoded data: 16 sensor rows plus closed-loop status and set trouble codes. Full-name labels use a font 25% smaller than the numeric font. Units appear only in the newest reading column.

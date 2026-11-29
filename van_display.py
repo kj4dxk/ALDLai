@@ -10,25 +10,11 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from g2500_aldl import D2XXConfig, D2XXReader, decode_frame
-from g2500_aldl._tables import FIELDS
 
 SERIAL = 'FTVMY5QN'
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
 GRID = '#004080'  # 50% intensity of neon blue #0080ff.
-RAW_NAMES = (
-    'Mode Word 2 - operating flags', 'PROM identification - high byte',
-    'PROM identification - low byte', 'Idle Air Control',
-    'Coolant Temperature', 'Vehicle Speed',
-    'Manifold Absolute Pressure', 'Engine Speed',
-    'Throttle Position Sensor', 'Integrator - short-term fuel trim',
-    'Oxygen Sensor', 'Malfunction Flags 1', 'Malfunction Flags 2',
-    'Malfunction Flags 3', 'Air/Fuel Mode Word 1', 'System Voltage',
-    'Microcontroller Input/Output flags', 'Knock Event Counter',
-    'Block Learn Multiplier - learned trim', 'Oxygen Rich/Lean Cross Counter',
-    'Fuel Pump Switch Voltage', 'Idle Speed Target',
-    'ECM-scaled Throttle Position',
-)
 SENSORS = (
     ('PROMID', 'Combined PROM / calibration ID', 'prom_id', 'int'),
     ('IAC', 'Idle Air Control', 'iac_steps', 'int'),
@@ -48,26 +34,11 @@ SENSORS = (
     ('SCALED_TPS', 'ECM-scaled Throttle Position', 'scaled_tps_percent', '.1f'),
 )
 
-# These are magnitude bytes with an encoding range of 0..255. This percentage
-# describes the byte range, not a calibrated sensor/physical percentage.
-RAW_PERCENT_FIELDS = frozenset({
-    'IAC','CT','MPH','MAP','RPM','TPS','O2','VOLT',
-    'SWITCH_VOLTAGE','IDLE_RPM','SCALED_TPS',
-})
-RAW_UNITS = {'IAC':'steps','INT':'counts','BLM':'counts',
-             'KNOCK_CNT':'events','O2_CNT':'counts'}
 SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
                 'V','V','events','counts','counts','V','RPM','%')
 
 def display_values(snapshot, latest=False):
     values = []
-    for name in FIELDS:
-        raw = snapshot.raw_fields[name]
-        if name in RAW_PERCENT_FIELDS:
-            value,unit = f'{100 * raw / 255:.1f}','%'
-        else:
-            value,unit = str(raw),RAW_UNITS.get(name,'')
-        values.append(value + (' '+unit if latest and unit else ''))
     for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
         text = str(value) if spec == 'int' else format(value, spec)
@@ -147,9 +118,7 @@ class VanDisplay:
             pass
 
     def rows(self):
-        rows=[('section','RAW DATA - magnitudes as % of 0..255; IDs / flags / counters stay numeric')]
-        rows += [('data',name,full) for name,full in zip(FIELDS,RAW_NAMES)]
-        rows += [('section','DECODED SENSOR DATA - US units')]
+        rows=[('section','DECODED SENSOR DATA')]
         rows += [('data',name,full) for name,full,_,_ in SENSORS]
         rows += [('section','STATUS')]
         rows += [('data','CL','Closed Loop - oxygen feedback active'),
