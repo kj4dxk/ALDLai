@@ -251,13 +251,17 @@ class VanDisplay:
         self.root.after(100, self.place_window)
         self.sidebar_collapsed=False
         self.nav_hint=None
-        self.sidebar=tk.Frame(root,bg='#202020',width=190)
+        from g2500_aldl.touch_ui import pixels
+        self.touch_target=pixels(root,48)
+        self.sidebar_expanded_width=pixels(root,200)
+        self.sidebar_collapsed_width=self.touch_target+pixels(root,8)
+        self.sidebar=tk.Frame(root,bg='#202020',width=self.sidebar_expanded_width)
         self.sidebar.pack(side='left',fill='y');self.sidebar.pack_propagate(False)
         self.menu_button=tk.Button(self.sidebar,text='☰',command=self.toggle_sidebar,
             bg='#202020',fg='#ffffff',activebackground='#383838',activeforeground='#ffffff',
-            relief='flat',borderwidth=0,font=('Segoe UI Symbol',-20),padx=0,pady=0,takefocus=True)
-        self.menu_button.place(x=10,y=10,width=36,height=36)
-        tk.Frame(self.sidebar,bg='#202020',height=54).pack(fill='x')
+            relief='flat',borderwidth=0,font=('Segoe UI Symbol',-pixels(root,20)),padx=0,pady=0,takefocus=True)
+        self.menu_button.place(x=pixels(root,4),y=pixels(root,8),width=self.touch_target,height=self.touch_target)
+        tk.Frame(self.sidebar,bg='#202020',height=self.touch_target+pixels(root,16)).pack(fill='x')
         self.menu_button.lift()
         self.sidebar_title=tk.Label(self.sidebar,text='ALDLai',bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w')
         self.sidebar_title.pack(fill='x',padx=18,pady=(5,2))
@@ -266,15 +270,16 @@ class VanDisplay:
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
         self.nav_icons={'Dashboard':'\ue80f','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
-        for name,command in [('Dashboard',self.show_dashboard),('Config',self.configure_vehicle),
+        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),
                              ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
-            row=tk.Frame(self.sidebar,bg='#202020');row.pack(fill='x',padx=8,pady=3)
+            row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
+            row.pack_propagate(False)
             self.nav_rows[name]=row
             indicator=tk.Frame(row,bg='#202020',width=3);indicator.pack(side='left',fill='y',pady=10)
             button=tk.Button(row,text=name,command=command,bg='#202020',fg='#ffffff',
                              activebackground='#383838',activeforeground='#ffffff',relief='flat',
-                             borderwidth=0,anchor='w',padx=12,pady=12,font=('Segoe UI',-15),takefocus=True)
-            button.pack(side='left',fill='x',expand=True)
+                             borderwidth=0,anchor='w',padx=12,pady=12,font=('Segoe UI',-pixels(root,15)),takefocus=True)
+            button.pack(side='left',fill='both',expand=True)
             button.bind('<Enter>',lambda event,label=name:self.show_nav_hint(event.widget,label))
             button.bind('<Leave>',lambda event:self.hide_nav_hint())
             self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
@@ -286,7 +291,7 @@ class VanDisplay:
         # Give the footer its own measured layout space instead of painting it
         # against the canvas edge, where DPI/font descenders can be clipped.
         self.footer=tk.Label(self.content,bg='#202020',fg=GREEN,anchor='w',justify='left',
-                             font=('Consolas',-14),padx=8,pady=6)
+                             font=('Consolas',-pixels(root,14)),height=2,padx=8,pady=pixels(root,10))
         self.footer.pack(side='bottom',fill='x')
         self.footer.configure(cursor='hand2')
         self.footer.bind('<Button-1>',self.open_log_folder)
@@ -719,8 +724,9 @@ class VanDisplay:
         self.update_sidebar()
 
     def update_sidebar(self):
+        from g2500_aldl.touch_ui import pixels
         collapsed=self.sidebar_collapsed
-        self.sidebar.configure(width=56 if collapsed else 190)
+        self.sidebar.configure(width=self.sidebar_collapsed_width if collapsed else self.sidebar_expanded_width)
         self.menu_button.configure(text='☰')
         for widget in (self.sidebar_title,self.sidebar_subtitle):
             widget.configure(text='' if collapsed else ('ALDLai' if widget is self.sidebar_title else 'Vehicle diagnostics'))
@@ -728,7 +734,7 @@ class VanDisplay:
         for name,button in self.nav_buttons.items():
             self.nav_rows[name].pack_configure(padx=4 if collapsed else 8)
             button.configure(text=self.nav_icons[name] if collapsed else name,
-                font=('Segoe MDL2 Assets',-20) if collapsed else ('Segoe UI',-15),
+                font=('Segoe MDL2 Assets',-pixels(self.root,20)) if collapsed else ('Segoe UI',-pixels(self.root,15)),
                 padx=7 if collapsed else 12)
         if self.config_actions.winfo_manager():self.config_actions.pack_configure(padx=4 if collapsed else 14)
         for button in self.config_actions.winfo_children():
@@ -762,15 +768,17 @@ class VanDisplay:
     def show_dashboard(self):self.show_page('Dashboard')
 
     def show_text_page(self,name,title,text,monospace=False):
+        from g2500_aldl.touch_ui import pixels,touch_text
         if name in self.pages:self.pages[name].destroy()
         frame=tk.Frame(self.view_host,bg='#202020',padx=24,pady=24)
         tk.Label(frame,text=title,bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w').pack(fill='x',pady=(0,20))
         area=tk.Frame(frame,bg='#202020');area.pack(fill='both',expand=True)
         body=tk.Text(area,wrap='word',bg='#2b2b2b',fg='#ffffff',relief='flat',padx=18,pady=18,
-                     font=('Consolas' if monospace else 'Segoe UI',-15))
-        scroll=tk.Scrollbar(area,command=body.yview);scroll.pack(side='right',fill='y')
+                     font=('Consolas' if monospace else 'Segoe UI',-pixels(self.root,15)))
+        scroll=tk.Scrollbar(area,command=body.yview,width=self.touch_target);scroll.pack(side='right',fill='y')
         body.configure(yscrollcommand=scroll.set);body.pack(side='left',fill='both',expand=True)
         body.insert('1.0',text);body.configure(state='disabled')
+        touch_text(body)
         self.pages[name]=frame;self.show_page(name)
 
 

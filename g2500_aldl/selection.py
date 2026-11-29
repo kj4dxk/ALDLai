@@ -38,53 +38,72 @@ def save_selection(application,path=None):
 def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=None):
     import tkinter as tk
     from tkinter import ttk,messagebox
+    from .touch_ui import pixels,touch_list,touch_text
     path=Path(path or default_config_path())
     current=read_toml(path).get('selection',{}) if path.exists() else {}
     window=parent
     style=ttk.Style(window);style.theme_use('clam')
     style.configure('TFrame',background='#202020')
     style.configure('TLabel',background='#202020',foreground='#ffffff')
-    style.configure('TButton',background='#3b3b3b',foreground='#ffffff',padding=8)
-    style.configure('TCombobox',fieldbackground='#2b2b2b',foreground='#ffffff')
-    style.map('TCombobox',fieldbackground=[('readonly','#2b2b2b')],foreground=[('readonly','#ffffff')])
-    style.configure('Treeview',background='#2b2b2b',fieldbackground='#2b2b2b',foreground='#ffffff',rowheight=25)
-    style.configure('Treeview.Heading',background='#333333',foreground='#ffffff')
+    target=pixels(window,48)
+    style.configure('TButton',background='#3b3b3b',foreground='#ffffff',font=('Segoe UI',12),padding=(pixels(window,12),pixels(window,16)))
+    style.configure('Treeview',background='#2b2b2b',fieldbackground='#2b2b2b',foreground='#ffffff',rowheight=target,font=('Segoe UI',12))
+    style.configure('Treeview.Heading',background='#333333',foreground='#ffffff',font=('Segoe UI',12,'bold'),padding=(8,pixels(window,12)))
     style.map('Treeview',background=[('selected','#004080')],foreground=[('selected','#ffffff')])
     frame=ttk.Frame(window,padding=24);frame.pack(fill='both',expand=True)
     frame.columnconfigure(0,weight=1)
-    frame.rowconfigure(3,weight=3,minsize=90);frame.rowconfigure(5,weight=2,minsize=70)
+    frame.rowconfigure(2,weight=3,minsize=target*2);frame.rowconfigure(4,weight=2,minsize=target*2)
     ttk.Label(frame,text='Choose vehicle and data stream',font=('Segoe UI',15,'bold')).grid(row=0,column=0,sticky='w')
-    ttk.Label(frame,text='Year and engine narrow the list. The website is incomplete; confirm the application and installed ECM/PROM.',wraplength=820).grid(row=1,column=0,sticky='ew',pady=(4,12))
-    controls=ttk.Frame(frame);controls.grid(row=2,column=0,sticky='ew')
+    ttk.Label(frame,text='Tap a year, engine, and application. Swipe or scroll any list. Confirm the installed ECM/PROM.',wraplength=1100,font=('Segoe UI',12)).grid(row=1,column=0,sticky='ew',pady=(4,12))
+    controls=ttk.Frame(frame);controls.grid(row=2,column=0,sticky='nsew',pady=12)
+    controls.rowconfigure(0,weight=1)
+    controls.columnconfigure(0,weight=0,minsize=pixels(window,112))
+    controls.columnconfigure(1,weight=0,minsize=pixels(window,112))
+    controls.columnconfigure(2,weight=1)
     year=tk.StringVar(value=current.get('year','1992'));engine=tk.StringVar(value=current.get('engine','5.7L'))
-    for label,var in [('Year',year),('Engine size',engine)]:
-        ttk.Label(controls,text=label).pack(side='left',padx=(0,8))
-        combo=ttk.Combobox(controls,textvariable=var,state='readonly',width=16)
-        combo.pack(side='left',padx=(0,20))
-        if label=='Year':year_combo=combo
-        else:engine_combo=combo
-    year_combo['values']=sorted({a.year for a in APPLICATIONS})
-    table_frame=ttk.Frame(frame);table_frame.grid(row=3,column=0,sticky='nsew',pady=12)
-    table=ttk.Treeview(table_frame,columns=('application','ecu','stream'),show='headings',selectmode='browse',height=10)
-    for name,title,width in [('application','Application',420),('ecu','ECM / WinALDL family',220),('stream','Interpretation',120)]:
-        table.heading(name,text=title);table.column(name,width=width,minwidth=70)
-    scroll=ttk.Scrollbar(table_frame,orient='vertical',command=table.yview)
-    table.configure(yscrollcommand=scroll.set);table.pack(side='left',fill='both',expand=True);scroll.pack(side='right',fill='y')
-    ttk.Label(frame,text='WinALDL website: application list and bit notes for the selected ECU').grid(row=4,column=0,sticky='w',pady=(0,4))
-    notes_frame=ttk.Frame(frame);notes_frame.grid(row=5,column=0,sticky='nsew')
-    notes=tk.Text(notes_frame,height=7,wrap='word',font=('Segoe UI',10),relief='flat',bg='#2b2b2b',fg='#ffffff',padx=12,pady=8)
+    def choices(column,title):
+        view=ttk.Treeview(controls,columns=('value',),show='headings',selectmode='browse',height=5)
+        view.heading('value',text=title);view.column('value',width=pixels(window,110),minwidth=80,anchor='center',stretch=True)
+        view.grid(row=0,column=column,sticky='nsew',padx=(0,8))
+        touch_list(view,target)
+        return view
+    year_list=choices(0,'Year');engine_list=choices(1,'Engine')
+    for value in sorted({a.year for a in APPLICATIONS}):year_list.insert('','end',iid=value,values=(value,))
+    year_list.selection_set(year.get());year_list.see(year.get())
+    table_frame=ttk.Frame(controls);table_frame.grid(row=0,column=2,sticky='nsew')
+    table=ttk.Treeview(table_frame,columns=('application',),show='headings',selectmode='browse',height=5)
+    table.heading('application',text='Application / ECU')
+    table.column('application',width=pixels(window,360),minwidth=100,stretch=True)
+    table.pack(fill='both',expand=True);touch_list(table,target)
+    ttk.Label(frame,text='WinALDL application and bit notes · swipe to read',font=('Segoe UI',12)).grid(row=3,column=0,sticky='w',pady=(0,8))
+    notes_frame=ttk.Frame(frame);notes_frame.grid(row=4,column=0,sticky='nsew')
+    notes=tk.Text(notes_frame,height=7,wrap='word',font=('Segoe UI',12),relief='flat',bg='#2b2b2b',fg='#ffffff',padx=12,pady=12)
     notes_scroll=ttk.Scrollbar(notes_frame,command=notes.yview)
+    style.configure('Vertical.TScrollbar',width=pixels(window,48),arrowsize=pixels(window,48))
     notes_scroll.pack(side='right',fill='y');notes.configure(yscrollcommand=notes_scroll.set)
     notes.pack(side='left',fill='both',expand=True)
+    touch_text(notes)
     introduction=('WinALDL applicability reference: https://winaldl.joby.se/aldldata.htm\n\n'
         'The author says this is an incomplete list: different ECMs may share serial data, and one ECM can send different data in different applications. Confirm the installed ECM/PROM and application.\n\n'
         'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
         'All entries here are the original 160-baud WinALDL families, using FT232R D2XX. '
         '“Not listed” provides manual access to every original ECU option.\n\n')
-    link=ttk.Label(frame,text='Open WinALDL supported ECM types',foreground='#0080ff',cursor='hand2')
-    link.grid(row=6,column=0,sticky='w',pady=6)
+    link=ttk.Label(frame,text='Open WinALDL supported ECM types',foreground='#60cdff',cursor='hand2',font=('Segoe UI',12),padding=(12,pixels(window,16)))
+    link.grid(row=5,column=0,sticky='w')
     link.bind('<Button-1>',lambda e:__import__('webbrowser').open('https://winaldl.joby.se/aldldata.htm'))
     visible=[]
+    def label_choices(*_):
+        import tkinter.font as tkfont
+        font=tkfont.Font(window,font=('Segoe UI',12))
+        width=max(100,table.winfo_width()-20)
+        def fit(text):
+            if font.measure(text)<=width:return text
+            while text and font.measure(text+'…')>width:text=text[:-1]
+            return text+'…'
+        for i,a in enumerate(visible):
+            if table.exists(str(i)):
+                interpretation='WinALDL 1.10a' if a.standard.startswith('legacy_') else a.standard.upper()
+                table.item(str(i),values=(fit(a.description)+'\n'+fit(a.ecu+' · '+interpretation),))
     def show_notes(*_):
         selected=visible[int(table.selection()[0])] if table.selection() else None
         notes.configure(state='normal');notes.delete('1.0','end')
@@ -92,11 +111,15 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
         notes.configure(state='disabled');notes.yview_moveto(0)
     def refresh(*_):
         engines=sorted({a.engine for a in APPLICATIONS if a.year==year.get()})
-        engine_combo['values']=engines
         if engine.get() not in engines:engine.set(engines[0])
+        if tuple(engine_list.get_children())!=tuple(engines):
+            engine_list.delete(*engine_list.get_children())
+            for value in engines:engine_list.insert('','end',iid=value,values=(value,))
+        engine_list.selection_set(engine.get());engine_list.see(engine.get())
         visible[:]=[a for a in APPLICATIONS if a.year==year.get() and a.engine==engine.get()]
         table.delete(*table.get_children())
-        for i,a in enumerate(visible):table.insert('', 'end',iid=str(i),values=(a.description,a.ecu,'WinALDL 1.10a' if a.standard.startswith('legacy_') else a.standard.upper()))
+        for i,a in enumerate(visible):table.insert('', 'end',iid=str(i))
+        label_choices()
         preferred=next((i for i,a in enumerate(visible) if a.description==current.get('application')),None)
         if preferred is None:preferred=next((i for i,a in enumerate(visible) if 'G2500' in a.description),0)
         if visible:table.selection_set(str(preferred));table.see(str(preferred))
@@ -109,13 +132,19 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
             messagebox.showerror('Unable to save configuration',str(exc),parent=window);return
         if on_save:on_save(selected)
     if actions_parent is None:
-        buttons=ttk.Frame(frame);buttons.grid(row=7,column=0,sticky='ew',pady=(8,0))
+        buttons=ttk.Frame(frame);buttons.grid(row=6,column=0,sticky='ew',pady=(8,0))
     else:buttons=actions_parent
     ttk.Button(buttons,text='Save and connect',command=save).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
     ttk.Button(buttons,text='Cancel',command=on_cancel or frame.destroy).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
-    year_combo.bind('<<ComboboxSelected>>',refresh);engine_combo.bind('<<ComboboxSelected>>',refresh)
+    def selected(view,var):
+        if view.selection() and view.selection()[0]!=var.get():
+            var.set(view.selection()[0]);refresh()
+    year_list.bind('<<TreeviewSelect>>',lambda event:selected(year_list,year))
+    engine_list.bind('<<TreeviewSelect>>',lambda event:selected(engine_list,engine))
     table.bind('<<TreeviewSelect>>',show_notes)
+    table.bind('<Configure>',label_choices)
     refresh()
+    frame.year_list=year_list;frame.engine_list=engine_list;frame.ecu_list=table
     return frame
 
 def choose_vehicle(parent,path=None):

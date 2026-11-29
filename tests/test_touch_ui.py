@@ -1,0 +1,45 @@
+import tempfile,unittest
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk
+from g2500_aldl.selection import build_chooser
+from g2500_aldl.touch_ui import pixels
+
+class TouchChooserTests(unittest.TestCase):
+    def test_direct_choices_filter_and_swipe_without_selection(self):
+        root=tk.Tk();root.geometry('1200x950')
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                frame=build_chooser(root,Path(folder)/'config.toml');root.update()
+                target=pixels(root,48)
+                self.assertGreaterEqual(int(ttk.Style(root).lookup('Treeview','rowheight')),target)
+                def descendants(w):
+                    for child in w.winfo_children():yield child;yield from descendants(child)
+                self.assertFalse(any(w.winfo_class()=='TCombobox' for w in descendants(frame)))
+                years=frame.year_list
+                years.see('1986');root.update()
+                x,y,w,h=years.bbox('1986')
+                self.assertGreaterEqual(h,target)
+                years.event_generate('<ButtonPress-1>',x=x+20,y=y+h//2)
+                years.event_generate('<ButtonRelease-1>',x=x+20,y=y+h//2);root.update()
+                self.assertEqual(years.selection(),('1986',))
+                self.assertIn('2.8L',frame.engine_list.get_children())
+                engines=frame.engine_list
+                engines.see('2.8L');root.update();x,y,w,h=engines.bbox('2.8L')
+                engines.event_generate('<ButtonPress-1>',x=x+20,y=y+h//2)
+                engines.event_generate('<ButtonRelease-1>',x=x+20,y=y+h//2);root.update()
+                self.assertEqual(engines.selection(),('2.8L',))
+                self.assertTrue(frame.ecu_list.get_children())
+                self.assertTrue(all('2.8' in str(frame.ecu_list.item(i,'values')) for i in frame.ecu_list.get_children()))
+                years.see('Not listed');root.update()
+                before=years.selection();before_view=years.yview()[0]
+                years.event_generate('<ButtonPress-1>',x=30,y=180)
+                years.event_generate('<B1-Motion>',x=30,y=380)
+                years.event_generate('<ButtonRelease-1>',x=30,y=380);root.update()
+                self.assertEqual(years.selection(),before)
+                self.assertNotEqual(years.yview()[0],before_view)
+                buttons=[w for w in descendants(frame) if w.winfo_class()=='TButton']
+                self.assertTrue(all(w.winfo_height()>=target for w in buttons))
+        finally:root.destroy()
+
+if __name__=='__main__':unittest.main()

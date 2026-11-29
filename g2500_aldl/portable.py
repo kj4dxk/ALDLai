@@ -47,6 +47,8 @@ def smoke_test(output):
                          'LICENSING.md','LICENSE-ORIGINAL-CC-BY-SA-3.0.txt'):
                 assert (resources/name).is_file(), name
             root=tk.Tk()
+            callback_errors=[]
+            root.report_callback_exception=lambda kind,error,trace:callback_errors.append(str(error) or kind.__name__)
             ui=VanDisplay(root,settings=settings,offline=True,log_directory=folder/'WinALDL')
             raw=bytearray(23);raw[1:3]=bytes([22,229]);raw[4]=100;raw[7]=30
             raw[9]=128;raw[15]=135;raw[18]=128
@@ -73,8 +75,11 @@ def smoke_test(output):
                 ui.configure_vehicle()
                 assert ui.config_view.winfo_manager()=='pack'
                 assert not ui.dashboard.winfo_manager()
+                assert ui.config_view.year_list.winfo_class()=='Treeview'
+                assert ui.config_view.engine_list.winfo_class()=='Treeview'
+                report['touch_choices']=True
                 ui.menu_button.invoke();root.update_idletasks()
-                assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==56
+                assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==ui.sidebar_collapsed_width
                 assert ui.config_view.winfo_manager()=='pack'
                 ui.menu_button.invoke()
                 ui.show_dashboard()
@@ -85,6 +90,7 @@ def smoke_test(output):
                 ui.close()
             root.after(1500,finish)
             root.mainloop()
+            assert not callback_errors, callback_errors
             assert report['gui_visible'] and report['frames_displayed']==1
             rows=[list(read_winaldl_log(logger.status()['path'])) for logger in loggers]
             assert [len(group) for group in rows]==[1,1,1]

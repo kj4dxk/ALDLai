@@ -1,5 +1,6 @@
 """Build the portable x64 EXE from a Windows Python environment, without secrets."""
 from importlib.metadata import distribution
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -8,6 +9,9 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--distpath',type=Path,default=ROOT/'dist')
+output=parser.parse_args().distpath.resolve()
 if sys.platform!='win32' or struct.calcsize('P')!=8:
     raise SystemExit('Build with 64-bit Python on Windows')
 staging=ROOT/'build'/'portable-resources'
@@ -51,6 +55,7 @@ version_file.write_text(f'''VSVersionInfo(
     VarFileInfo([VarStruct('Translation',[1033,1200])])])
 ''',encoding='utf-8')
 command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile',
+         '--distpath',str(output),
          '--windowed','--name','ALDLai','--noupx','--specpath',str(ROOT/'build'),
          '--version-file',str(version_file), '--hidden-import','paho.mqtt.client',
          '--copy-metadata','paho-mqtt']
@@ -69,4 +74,4 @@ for source,target in [
     command+=['--add-data',str(source)+':'+target]
 command.append(str(ROOT/'van_display.py'))
 subprocess.run(command,cwd=ROOT,check=True)
-print(ROOT/'dist'/'ALDLai.exe')
+print(output/'ALDLai.exe')

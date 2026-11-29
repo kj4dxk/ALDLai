@@ -12,7 +12,10 @@ install drivers, change your COM configuration, or require a COM-port setting.
 
 First run shows Config in the right pane, with navigation on the left.
 Choose year, engine size, and the matching vehicle application / ECU. The
-website's application list and bit notes are shown below the choices. Confirm
+three lists are always visible: tap to select; swipe or scroll to browse.
+There are no dropdowns. Rows and navigation controls use DPI-scaled 48-DIP touch
+targets. Config is the first navigation item. The hamburger button collapses it.
+The website's application list and bit notes are shown below the choices. Confirm
 your installed ECM/PROM: year and engine alone do not uniquely identify a stream.
 Save and connect stores the choice in Documents/ALDLai/config.toml. Setup only
 appears again if that file is moved, renamed, or deleted, or Config is clicked.
