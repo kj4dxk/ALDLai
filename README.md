@@ -63,7 +63,7 @@ and `frame_bytes = 20`. Keep the installed ECM/PROM verification fields truthful
 Home Assistant is optional. To use it, put your own broker address and credentials
 in the `[mqtt]` section. To run without MQTT, remove the entire `[mqtt]` section;
 the dashboard reports an MQTT configuration error but display/logging continue.
-Keep this plaintext configuration private. Do not use another installation's broker or credentials.
+Keep this plaintext configuration out of Git and public downloads. Do not use another installation's broker or credentials.
 
 ### 3. Run a supported vehicle
 
@@ -150,7 +150,7 @@ retains `aldlai/g2500` unchanged.
 
 ## Source and test data
 
-Raw van recordings, installers, DLLs, distributions and Ghidra databases remain local/on Synology and are ignored by Git. Synthetic and derived machine-code test fixtures are included. Five tests requiring private recordings explicitly skip in a clean clone; copy the local files into `captures/` to run the capture-dependent tests.
+Raw van recordings, installers, DLLs, distributions and Ghidra databases remain local/on Synology and are ignored by Git. Synthetic and derived machine-code test fixtures are included. Five tests requiring local recordings explicitly skip in a clean clone; copy the local files into `captures/` to run the capture-dependent tests.
 
 Earlier versions remain in the existing Synology archives. Git history begins with the current 0.3.0 source snapshot; earlier commit history has not been fabricated. Future source changes will be committed here.
 

@@ -5,7 +5,7 @@ ROOT=Path(__file__).parents[1]
 class CLITests(unittest.TestCase):
     def run_cli(self,*args):
         return subprocess.run([sys.executable,'-m','g2500_aldl',*args],cwd=ROOT,capture_output=True,text=True)
-    @unittest.skipUnless((ROOT/'captures/20261128_184147_LOG.txt').exists(), 'Private van log is local-only')
+    @unittest.skipUnless((ROOT/'captures/20261128_184147_LOG.txt').exists(), 'Van log is local-only')
     def test_real_log_cli(self):
         result=self.run_cli('log','captures/20261128_184147_LOG.txt')
         self.assertEqual(result.returncode,0,result.stderr)

@@ -9,7 +9,7 @@
 - Keep the saved startup profile unchanged. Set transport auto_profile=false to use fixed-profile operation.
 - This assumes the two known applications and does not uniquely identify an ECM service number.
 
-Validation: 70 tests run; 65 passed, 5 private-capture tests skipped. Tests cover noise,
+Validation: 70 tests run; 65 passed, 5 local-capture tests skipped. Tests cover noise,
 PROM changes, gaps, mixed lengths, confirmation-frame retention, separate log replay,
 and MQTT handover in both directions. GUI smoke test switches 23/20/23 with separate logs.
 No live FT232R was connected for this release test.
@@ -22,7 +22,7 @@ No live FT232R was connected for this release test.
 - Include licensing notices and a reproducible build script. No application installer or Python install is needed.
 - The FTDI Windows USB driver remains a hardware prerequisite and is not bundled.
 
-Validation: 64 tests run; 59 passed, 5 private-capture tests skipped. Source and packaged-EXE smoke tests open the real Tk dashboard, round-trip a log,
+Validation: 64 tests run; 59 passed, 5 local-capture tests skipped. Source and packaged-EXE smoke tests open the real Tk dashboard, round-trip a log,
 check bundled MQTT support, and close cleanly. The EXE is tested with Python removed
 from PATH and a fresh temporary configuration. No FT232R was connected for this
 release test, so live vehicle capture was not retested.
@@ -40,7 +40,7 @@ Licensing and documentation update; runtime behavior unchanged.
 - Identify the 1992 GMC G2500 Vandura, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
 - Keep the G2500 profile selected and preserve decoder behavior.
 
-Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
 
 ## 2026.11.28.2204
 
@@ -54,7 +54,7 @@ Documentation-only update; decoder behavior unchanged.
 - Identify the 1991 GMC C1500 2WD, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
 - Preserve decoder behavior, provisional ECM identification, and the active G2500 profile.
 
-Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
 
 ## 2026.11.28.2146
 
@@ -63,7 +63,7 @@ Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
 - Skip empty/corrupt/incompatible logs and preserve complete rows before an incomplete tail.
 - Let live data replace historical data without publishing or logging old samples.
 
-Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
 
 ## 2026.11.28.2143
 
@@ -73,7 +73,7 @@ Validation: 62 tests run; 57 passed, 5 private-capture tests skipped.
 - Hide unavailable sensors, keep metadata with logs, and separate C1500 MQTT discovery and close topics.
 - Keep the active 1992 GMC G2500 Vandura 5.7L TBI / 700R4 A179 configuration unchanged.
 
-Validation: 58 tests run; 53 passed, 5 private-capture tests skipped. Numeric compatibility
+Validation: 58 tests run; 53 passed, 5 local-capture tests skipped. Numeric compatibility
 checked against 1,895 frames emulated through WinALDL's original 1227747 x86 decoder.
 No capture from the 1991 GMC C1500 2WD 5.7L TBI / 700R4 is available yet. Source-only release.
 
@@ -89,5 +89,5 @@ First public source release with date-based versioning.
 - Optional Home Assistant MQTT discovery and a remote Close Program button.
 - TOML vehicle profiles; the second vehicle profile is provisional and its decoder is not implemented.
 
-Validation: 51 unit tests run; 46 passed and 5 private-capture tests skipped.
+Validation: 51 unit tests run; 46 passed and 5 local-capture tests skipped.
 Source-only release; no executable or driver binaries are included.

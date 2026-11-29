@@ -3,7 +3,7 @@ from pathlib import Path
 from g2500_aldl import read_winaldl_log, validate_winaldl_log
 
 CAPTURE=Path(__file__).parents[1]/'captures'/'20261128_184147_LOG.txt'
-@unittest.skipUnless(CAPTURE.exists(), 'Private van log is local-only')
+@unittest.skipUnless(CAPTURE.exists(), 'Van log is local-only')
 class LogTests(unittest.TestCase):
     def test_real_van_log_matches_every_logged_sensor_and_flag(self):
         report=validate_winaldl_log(CAPTURE)

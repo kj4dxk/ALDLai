@@ -15,7 +15,7 @@ class FakeAPI:
     def close(self,handle):self.calls.append(('close',handle))
 
 class FT232RTests(unittest.TestCase):
-    @unittest.skipUnless((Path(__file__).parents[1]/'captures/ftdi_direct_20261128_probe.uart').exists(), 'Private USB recording is local-only')
+    @unittest.skipUnless((Path(__file__).parents[1]/'captures/ftdi_direct_20261128_probe.uart').exists(), 'USB recording is local-only')
     def test_actual_usb_capture_replays_identically(self):
         root=Path(__file__).parents[1]
         samples=(root/'captures/ftdi_direct_20261128_probe.uart').read_bytes()
