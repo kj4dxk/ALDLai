@@ -18,7 +18,7 @@ SERIAL = 'FTVMY5QN'
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
 O2_LEAN = '#0080ff'
-O2_RICH = '#ff5500'
+O2_RICH = '#ff9900'
 GRID = '#004080'  # 50% intensity of neon blue #0080ff.
 SENSORS = (
     ('PROMID', 'Combined PROM / calibration ID', 'prom_id', 'int'),
@@ -157,6 +157,8 @@ class VanDisplay:
         self.footer=tk.Label(root,bg=BACKGROUND,fg=GREEN,anchor='w',justify='left',
                              font=('Consolas',-14),padx=8,pady=6)
         self.footer.pack(side='bottom',fill='x')
+        self.footer.configure(cursor='hand2')
+        self.footer.bind('<Button-1>',self.open_log_folder)
         self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.clear_button=tk.Button(root,text='Clear Faults',command=self.clear_faults,
@@ -360,6 +362,16 @@ class VanDisplay:
                 self.status=f'LIVE  |  D2XX 4800  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
+
+    def open_log_folder(self, event=None):
+        import os
+        from pathlib import Path
+        path=self.logger.status().get('path')
+        if not path:return
+        try:
+            os.startfile(str(Path(path).parent))
+        except OSError as exc:
+            messagebox.showerror('Open log folder',str(exc),parent=self.root)
 
     def clear_faults(self):
         # No verified electronic erase operation on this van's 160-baud path.
