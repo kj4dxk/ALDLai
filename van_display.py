@@ -18,6 +18,7 @@ from g2500_aldl.configuration import AppConfig
 # Vehicle and cable selection come from Documents/ALDLai/config.toml.
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
+IRRELEVANT = '#cccccc'
 O2_LEAN = '#0080ff'
 O2_RICH = '#ff9900'
 GRID = '#004080'  # 50% intensity of neon blue #0080ff.
@@ -99,6 +100,32 @@ FLAG_ROWS = (
     ('MCU2IO',6,'MCU2IO KICKER','Idle-kicker switch / heated windshield'),
     ('MCU2IO',7,'MCU2IO NO AC','No air-conditioning request'),
 )
+
+def flag_relevance(snapshot):
+    """Display-only applicability; never modify/log a different bit value.
+
+    Idle-only labels follow the ECM idle indication, not an RPM guess.
+    Unexpected asserted TCC/A-C-disable states remain visible.
+    """
+    running=snapshot.rpm > 0
+    idle=running and bool(snapshot.raw_fields['MW2'] & 0x80)
+    park_neutral=bool(snapshot.raw_fields['MCU2IO'] & 0x10)
+    no_ac=bool(snapshot.raw_fields['MCU2IO'] & 0x80)
+    relevance=[]
+    for register,bit,_,_ in FLAG_ROWS:
+        asserted=bool(snapshot.raw_fields[register] & (1 << bit))
+        applies=True
+        if (register,bit) in (('MW2',1),('MWAF1',5)):
+            applies=idle
+        elif (register,bit)==('MCU2IO',3):
+            applies=asserted or (running and not park_neutral and snapshot.speed_mph > 0)
+        elif (register,bit)==('MCU2IO',2):
+            applies=asserted or not no_ac
+        elif (register,bit)==('MWAF1',6):
+            applies=running  # Rich/lean remains useful in open loop too.
+        relevance.append(applies)
+    return relevance
+
 
 def display_values(snapshot, latest=False):
     values = []
@@ -225,7 +252,7 @@ class VanDisplay:
             rows.append(('data',name.replace('_',' '),full.replace('_',' '),i))
             if name=='O2':
                 rows.append(('flag',rich[2],rich[3],len(SENSORS)+rich_index))
-        rows += [('section','STATUS FLAGS - filled green = 1; red ring = 0')]
+        rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
         rows += [('flag',short,full,len(SENSORS)+i)
                  for i,(_,_,short,full) in enumerate(FLAG_ROWS) if i!=rich_index]
         return rows
@@ -317,10 +344,12 @@ class VanDisplay:
                         radius=min(8,row_height*0.28)
                         cx=start+(j+0.5)*value_width
                         cy=yy+row_height/2
+                        relevant=self.history[j][3][value_row-len(SENSORS)]
+                        fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000'
+                        outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH' else (GREEN if value else '#ff3030')
+                        if not relevant: fill=outline=IRRELEVANT
                         c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
-                                      fill=(O2_RICH if row[1]=='MWAF1 RICH' else GREEN) if value else '#000000',
-                                      outline=(O2_RICH if value else O2_LEAN) if row[1]=='MWAF1 RICH'
-                                              else (GREEN if value else '#ff3030'),width=2)
+                                      fill=fill,outline=outline,width=2)
                     else:
                         color=GREEN
                         if row[1]=='O2':
@@ -371,7 +400,8 @@ class VanDisplay:
             elif kind=='frame':
                 timestamp,snapshot,received=value
                 self.latest_o2_voltage=snapshot.oxygen_voltage
-                self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True)))
+                self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
+                                         flag_relevance(snapshot)))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()
