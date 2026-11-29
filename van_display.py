@@ -674,7 +674,12 @@ class VanDisplay:
                            self.recorded_history is not None)
 
     def paint_dashboard_header(self,w,size,title):
-        self.canvas.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
+        heading=self.settings.title+' | ECU '+str(self.settings.ecu.get('service_number','Unknown'))
+        heading_font=tkfont.Font(font=title)
+        fitted_title=title
+        if heading_font.measure(heading)>w-20:
+            fitted_title=(title[0],-max(7,int(abs(title[1])*(w-20)/heading_font.measure(heading))),title[2])
+        self.canvas.create_text(10,14,text=heading,anchor='w',fill='#ffffff',font=fitted_title)
         status=self.live_status_text()
         age=''
         if self.last_frame is not None:
