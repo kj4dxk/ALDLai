@@ -18,6 +18,13 @@ class RecordedHistory:
         return (self.started+timedelta(seconds=row.time_seconds)).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def newest_history_in(directories,config,limit=60):
+    """Read both current and previous storage locations without moving logs."""
+    histories=[saved for directory in dict.fromkeys(map(Path,directories))
+               if (saved:=newest_history(directory,config,limit)) is not None]
+    return max(histories,key=lambda saved:saved.started,default=None)
+
+
 def newest_history(directory, config, limit=60):
     """Newest timestamp-named compatible log containing a complete decoded row.
 

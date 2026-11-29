@@ -9,6 +9,18 @@ from g2500_aldl.logging_io import HEADER_BYTES,format_log_row
 from van_display import VanDisplay
 
 class StartupHistoryTests(unittest.TestCase):
+    def test_new_storage_headers_do_not_hide_previous_recordings(self):
+        from g2500_aldl.history import newest_history_in
+        with TemporaryDirectory() as directory:
+            current=Path(directory)/'current';old=Path(directory)/'old'
+            current.mkdir();old.mkdir()
+            previous=self.write_log(old,'20261129_143359_LOG.txt')
+            self.write_log(current,'20261129_151353_LOG.txt',0)
+            cfg=DecoderConfig(data_standard='a179')
+            self.assertEqual(newest_history_in([current,old],cfg).path,previous)
+            latest=self.write_log(current,'20261129_152000_LOG.txt')
+            self.assertEqual(newest_history_in([current,old],cfg).path,latest)
+
     def write_log(self,directory,name,count=3):
         path=Path(directory)/name
         raw=bytearray(23);raw[4]=100;raw[7]=30

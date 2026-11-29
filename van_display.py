@@ -14,7 +14,7 @@ from g2500_aldl import D2XXConfig, D2XXReader, decode_frame, __version__
 from g2500_aldl.ftdi import D2XXAPI, select_ftdi_device
 from g2500_aldl.transport import KnownProfileDetector
 from g2500_aldl.logging_io import WinALDLLogger, documents_directory
-from g2500_aldl.history import newest_history
+from g2500_aldl.history import newest_history_in
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
 from g2500_aldl.display_labels import short_label,full_label
@@ -400,7 +400,8 @@ class VanDisplay:
         self.start_mqtt()
         def restore_history(directory,decoder,messages):
             try:
-                saved=newest_history(directory,decoder)
+                directories=[directory] if log_directory is not None else [directory,documents_directory()/'WinALDL']
+                saved=newest_history_in(directories,decoder)
                 messages.put(('recorded',saved))
             except (OSError,ValueError):
                 messages.put(('recorded',None))
