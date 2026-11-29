@@ -18,34 +18,34 @@ GREEN = '#39ff14'
 GRID = '#004080'  # 50% intensity of neon blue #0080ff.
 RAW_NAMES = (
     'Mode Word 2 - operating flags', 'PROM identification - high byte',
-    'PROM identification - low byte', 'Idle Air Control - steps',
-    'Coolant Temperature - raw count', 'Miles Per Hour',
-    'Manifold Absolute Pressure - raw', 'Engine Revolutions Per Minute - raw',
-    'Throttle Position Sensor - raw', 'Integrator - short-term fuel trim',
-    'Oxygen Sensor - raw count', 'Malfunction Flags 1', 'Malfunction Flags 2',
-    'Malfunction Flags 3', 'Air/Fuel Mode Word 1', 'System Voltage - raw count',
+    'PROM identification - low byte', 'Idle Air Control',
+    'Coolant Temperature', 'Vehicle Speed',
+    'Manifold Absolute Pressure', 'Engine Speed',
+    'Throttle Position Sensor', 'Integrator - short-term fuel trim',
+    'Oxygen Sensor', 'Malfunction Flags 1', 'Malfunction Flags 2',
+    'Malfunction Flags 3', 'Air/Fuel Mode Word 1', 'System Voltage',
     'Microcontroller Input/Output flags', 'Knock Event Counter',
     'Block Learn Multiplier - learned trim', 'Oxygen Rich/Lean Cross Counter',
-    'Fuel Pump Switch Voltage - raw', 'Idle Speed Target - raw count',
-    'ECM-scaled Throttle Position - raw',
+    'Fuel Pump Switch Voltage', 'Idle Speed Target',
+    'ECM-scaled Throttle Position',
 )
 SENSORS = (
     ('PROMID', 'Combined PROM / calibration ID', 'prom_id', 'int'),
-    ('IAC', 'Idle Air Control - steps', 'iac_steps', 'int'),
-    ('CT', 'Coolant Temperature - degrees F', 'coolant_f', '.1f'),
-    ('MPH', 'Vehicle Speed - miles per hour', 'speed_mph', 'int'),
-    ('MAP', 'Manifold Absolute Pressure - kPa', 'map_kpa', '.1f'),
-    ('RPM', 'Engine Revolutions Per Minute', 'rpm', 'int'),
-    ('TPS', 'Throttle Position - percent', 'tps_percent', '.1f'),
+    ('IAC', 'Idle Air Control', 'iac_steps', 'int'),
+    ('CT', 'Coolant Temperature', 'coolant_f', '.1f'),
+    ('MPH', 'Vehicle Speed', 'speed_mph', 'int'),
+    ('MAP', 'Manifold Absolute Pressure', 'map_kpa', '.1f'),
+    ('RPM', 'Engine Speed', 'rpm', 'int'),
+    ('TPS', 'Throttle Position', 'tps_percent', '.1f'),
     ('INT', 'Integrator - short-term fuel trim', 'integrator', 'int'),
-    ('O2', 'Oxygen Sensor - volts', 'oxygen_voltage', '.3f'),
-    ('VOLT', 'Battery / System Voltage - volts', 'battery_voltage', '.1f'),
+    ('O2', 'Oxygen Sensor', 'oxygen_voltage', '.3f'),
+    ('VOLT', 'Battery / System Voltage', 'battery_voltage', '.1f'),
     ('KNOCK_CNT', 'Knock Event Counter', 'knock_count', 'int'),
     ('BLM', 'Block Learn Multiplier - learned trim', 'block_learn', 'int'),
     ('O2_CNT', 'Oxygen Rich/Lean Cross Counter', 'oxygen_cross_count', 'int'),
-    ('FP', 'Fuel Pump Switch Voltage - volts', 'switch_voltage', '.1f'),
-    ('IDLE_RPM', 'Idle Speed Target - RPM', 'idle_rpm', '.1f'),
-    ('SCALED_TPS', 'ECM-scaled Throttle Position - %', 'scaled_tps_percent', '.1f'),
+    ('FP', 'Fuel Pump Switch Voltage', 'switch_voltage', '.1f'),
+    ('IDLE_RPM', 'Idle Speed Target', 'idle_rpm', '.1f'),
+    ('SCALED_TPS', 'ECM-scaled Throttle Position', 'scaled_tps_percent', '.1f'),
 )
 
 # These are magnitude bytes with an encoding range of 0..255. This percentage
@@ -148,7 +148,7 @@ class VanDisplay:
 
     def rows(self):
         rows=[('section','RAW DATA - magnitudes as % of 0..255; IDs / flags / counters stay numeric')]
-        rows += [('data',name,full + (' [% byte range]' if name in RAW_PERCENT_FIELDS else '')) for name,full in zip(FIELDS,RAW_NAMES)]
+        rows += [('data',name,full) for name,full in zip(FIELDS,RAW_NAMES)]
         rows += [('section','DECODED SENSOR DATA - US units')]
         rows += [('data',name,full) for name,full,_,_ in SENSORS]
         rows += [('section','STATUS')]
