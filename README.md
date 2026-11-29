@@ -8,6 +8,10 @@
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
 Current version: **2026.11.28.2225**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
+![ALDLai dashboard showing decoded sensors, fault codes, status indicators, and sample history](docs/images/aldlai-dashboard.png)
+
+*The dashboard displaying recorded test-drive data while waiting for a live connection. Click the image for full resolution.*
+
 ## Getting started
 
 **Vehicle support:** A179 for the 1992 GMC G2500 Vandura 5.7L TBI / 700R4 and
