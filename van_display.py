@@ -204,11 +204,19 @@ class VanDisplay:
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.canvas = tk.Canvas(root, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
-        self.clear_button=tk.Button(root,text='Clear Faults',command=self.clear_faults,
+        self.button_bar=tk.Frame(root,bg=BACKGROUND)
+        self.button_bar.place(relx=1.0,x=-10,y=4,anchor='ne')
+        self.clear_button=tk.Button(self.button_bar,text='Clear Faults',command=self.clear_faults,
                                     bg='#808080',fg=GREEN,activebackground='#808080',
                                     activeforeground=GREEN,relief='solid',borderwidth=1,
                                     font=('Consolas',-14,'bold'),takefocus=True)
-        self.clear_button.place(relx=1.0,x=-10,y=4,anchor='ne')
+        self.clear_button.pack(side='right',padx=(5,0))
+        self.specification_button=tk.Button(self.button_bar,text='Specification',
+                                    command=self.open_specification,
+                                    bg='#808080',fg=GREEN,activebackground='#808080',
+                                    activeforeground=GREEN,relief='solid',borderwidth=1,
+                                    font=('Consolas',-14,'bold'),takefocus=True)
+        self.specification_button.pack(side='right')
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
         self.messages = queue.Queue()
@@ -435,6 +443,18 @@ class VanDisplay:
                 self.status=f'LIVE  |  D2XX {self.settings.baudrate}  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
         self.root.after(250,self.poll)
+
+    def open_specification(self):
+        from pathlib import Path
+        import subprocess
+        path=Path(__file__).resolve().parent/'research'/'A179.DS'
+        try:
+            if not path.is_file():raise FileNotFoundError(f'Specification not found: {path}')
+            # .DS may have no Windows association; open this text specification
+            # explicitly in Notepad instead of relying on a file association.
+            subprocess.Popen(['notepad.exe',str(path)])
+        except OSError as exc:
+            messagebox.showerror('Specification',str(exc),parent=self.root)
 
     def open_log_folder(self, event=None):
         import os
