@@ -105,3 +105,7 @@ his profile is inactive, with decoder implementation explicitly disabled.
 Selecting it fails clearly rather than silently applying Paul's data layout.
 See `docs/Vehicles.txt`. Python 3.11 uses standard-library tomllib; Python 3.10
 uses the conditional tomli dependency. Restart the app to apply config edits.
+
+### A179 reference specification
+
+The unchanged [A179.DS](research/A179.DS) reference is copied from [rchipka/Arduino-ALDL-160-baud on GitHub](https://github.com/rchipka/Arduino-ALDL-160-baud/blob/master/datastreams/A179.DS). Retrieval and source details are in [A179-SOURCE.txt](research/A179-SOURCE.txt).
