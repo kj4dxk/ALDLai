@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.1028**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.29.1350**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
 in the always-visible list and **Save and connect**. The list refreshes every
@@ -44,6 +44,8 @@ snapshot. Missing readings show a dash; stale readings are identified above the
 dials. Dial scales are display ranges, not diagnostic limits.
 Flag acronyms use the WinALDL register and bit, such as `MW2 b2` and `MWAF1 b6`;
 expanded descriptions stay in the Full Name column.
+Rows marked **Not used** retain their labels but leave Nominal and sample-history
+cells empty. Original raw bits remain available in logs and MQTT.
 Ordinary labels use readable capitalization, such as **Speed** and **Knock Counter**;
 true acronyms and register identifiers retain their uppercase spelling. Full names
 use consistent title capitalization while preserving units such as `ms` and `kPa`.

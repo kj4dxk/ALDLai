@@ -3,11 +3,11 @@ from pathlib import Path
 from dataclasses import replace
 from types import SimpleNamespace
 import tkinter as tk
-from g2500_aldl.decoder import DecoderConfig
+from g2500_aldl.decoder import DecoderConfig,decode_frame
 from g2500_aldl.nominals import sensor_references,flag_reference,is_reference_pulse
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration
 from g2500_aldl.vehicle_catalog import APPLICATIONS
-from van_display import VanDisplay
+from van_display import VanDisplay,display_values,flag_relevance
 
 class NominalTests(unittest.TestCase):
     def tearDown(self):gc.collect()
@@ -44,12 +44,23 @@ class NominalTests(unittest.TestCase):
                 root.deiconify();root.update()
                 for family in range(14):
                     ui.settings=replace(settings,decoder=DecoderConfig(data_standard=f'legacy_{family}'),vehicle=dict(year='Not listed',make='GM',model='Manual ECM',engine='Not listed'))
+                    sample=decode_frame(bytes([255])*ui.settings.decoder.frame_length,ui.settings.decoder)
+                    ui.history.clear()
+                    ui.history.appendleft(('12:00:00',display_values(sample),display_values(sample,latest=True),flag_relevance(sample),100))
                     for page in ('Dashboard','Focused'):
                         ui.show_page(page);root.update_idletasks();ui.paint()
                         labels=[ui.canvas.itemcget(item,'text') for item in ui.canvas.find_all() if ui.canvas.type(item)=='text']
                         self.assertIn('NOMINAL',labels,(family,page))
                         self.assertIn('0.450 V',labels,(family,page))
                         self.assertIn('0 MPH',labels,(family,page))
+                        unused_labels={row[2] for row in ui.rows() if row[0]=='flag' and any(term in row[2].casefold() for term in ('not used','unused'))}
+                        for item in ui.canvas.find_all():
+                            if ui.canvas.type(item)!='text':continue
+                            label=ui.canvas.itemcget(item,'text')
+                            if label not in unused_labels:continue
+                            y=ui.canvas.coords(item)[1]
+                            row_text=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text' and abs(ui.canvas.coords(i)[1]-y)<.01 and ui.canvas.itemcget(i,'text')]
+                            self.assertEqual(len(row_text),2,(family,page,row_text)) # Labels only; no nominal or sample icons.
             finally:ui.close();root.mainloop()
 
 if __name__=='__main__':unittest.main()

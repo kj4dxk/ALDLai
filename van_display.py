@@ -538,11 +538,13 @@ class VanDisplay:
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 legacy=self.settings.decoder.data_standard.startswith('legacy_')
-                if row[0]=='data':nominal=references[names[value_row]]
+                unused=row[0]=='flag' and any(term in row[2].casefold() for term in ('not used','unused'))
+                if unused:nominal=''
+                elif row[0]=='data':nominal=references[names[value_row]]
                 elif row[0]=='derived':nominal='' if self.settings.decoder.profile=='1227747' else '46.7-100 %'
                 elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
-                if row[0]=='flag' and is_reference_pulse(row[2]):
+                if not unused and row[0]=='flag' and is_reference_pulse(row[2]):
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
                     cy=yy+row_height/2
@@ -559,7 +561,7 @@ class VanDisplay:
                                   font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if on else '#ff0000')
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
-                for j in range(min(columns,len(self.history))):
+                for j in range(0 if unused else min(columns,len(self.history))):
                     value=(f'{self.history[j][4]:.1f}'+(' %' if j==0 else '')) if row[0]=='derived' else self.history[j][2 if j==0 else 1][value_row]
                     if row[0]=='flag':
                         radius=min(8,row_height*0.28)
