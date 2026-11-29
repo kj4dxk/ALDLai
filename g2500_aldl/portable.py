@@ -80,6 +80,11 @@ def smoke_test(output):
                 assert ui.config_view.year_list.winfo_class()=='Treeview'
                 assert ui.config_view.engine_list.winfo_class()=='Treeview'
                 report['touch_choices']=True
+                ui.show_gauges();root.update_idletasks();ui.paint()
+                rendered=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
+                assert sum(' · ' in text for text in rendered)==10
+                report['gauges']=True
+                ui.configure_vehicle()
                 ui.menu_button.invoke();root.update_idletasks()
                 assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==ui.sidebar_collapsed_width
                 assert ui.config_view.winfo_manager()=='pack'

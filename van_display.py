@@ -276,8 +276,8 @@ class VanDisplay:
         self.sidebar_subtitle.pack(fill='x',padx=18,pady=(0,26))
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
-        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
-        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Log',self.show_log),
+        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
+        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Log',self.show_log),
                              ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
             row.pack_propagate(False)
@@ -304,7 +304,7 @@ class VanDisplay:
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
         self.dashboard=tk.Frame(self.view_host,bg=BACKGROUND);self.dashboard.pack(fill='both',expand=True)
-        self.pages={'Dashboard':self.dashboard,'Focused':self.dashboard};self.config_view=None
+        self.pages={'Dashboard':self.dashboard,'Focused':self.dashboard,'Gauges':self.dashboard};self.config_view=None
         self.log_refresh=0;self.log_path=None
         self.canvas = tk.Canvas(self.dashboard, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
@@ -433,6 +433,16 @@ class VanDisplay:
         return rows
 
     def paint(self):
+        if getattr(self,'active_page','Dashboard')=='Gauges':
+            from g2500_aldl.gauges import draw
+            status=self.status
+            if self.recorded_history is not None:
+                status='RECORDED '+self.recorded_history.timestamp(self.recorded_history.rows[-1])+' | waiting for live data'
+            elif self.last_frame is not None:
+                age=time.monotonic()-self.last_frame
+                status=('LIVE' if age<=4 else 'NO FRESH DATA')+f' | last frame {age:.1f}s ago'
+            draw(self.canvas,self.latest_snapshot,status)
+            return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()
         if w<100 or h<100:return
@@ -795,6 +805,8 @@ class VanDisplay:
     def show_dashboard(self):self.show_page('Dashboard')
 
     def show_focused(self):self.show_page('Focused')
+
+    def show_gauges(self):self.show_page('Gauges')
 
     def show_log(self):
         from g2500_aldl.touch_ui import pixels
