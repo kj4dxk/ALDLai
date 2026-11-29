@@ -358,14 +358,14 @@ class VanDisplay:
                     for fraction,on in ((0.35,True),(0.65,False)):
                         cx=nominal_start+nominal_width*fraction
                         c.create_text(cx,cy,text='🟢' if on else '⭕',
-                                      font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
+                                      font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if on else '#ff0000')
                 elif row[0]=='flag' and nominal in ('0','1'):
                     radius=min(8,row_height*0.28)
                     cx=nominal_start+nominal_width/2
                     cy=yy+row_height/2
                     on=nominal=='1'
                     c.create_text(cx,cy,text='🟢' if on else '⭕',
-                                  font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
+                                  font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if on else '#ff0000')
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(min(columns,len(self.history))):
@@ -380,7 +380,7 @@ class VanDisplay:
                         if not relevant: fill=outline=IRRELEVANT
                         if relevant and row[1]!='MWAF1 RICH':
                             c.create_text(cx,cy,text='🟢' if value else '⭕',
-                                          font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN)
+                                          font=('Segoe UI Emoji',-max(8,int(row_height*0.65))),fill=GREEN if value else '#ff0000')
                         else:
                             c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
                                           fill=fill,outline=outline,width=2)
@@ -420,7 +420,13 @@ class VanDisplay:
         if f.measure(text)>width:
             while text and f.measure(text+'...')>width:text=text[:-1]
             text+='...'
-        self.canvas.create_text(x,y,text=text,anchor='w',fill=color,font=font)
+        if '⭕' in text or '🟢' in text:
+            for character in text:
+                self.canvas.create_text(x,y,text=character,anchor='w',
+                                        fill='#ff0000' if character=='⭕' else color,font=font)
+                x+=f.measure(character)
+        else:
+            self.canvas.create_text(x,y,text=text,anchor='w',fill=color,font=font)
 
     def poll(self):
         if self.closing:return
