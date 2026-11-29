@@ -123,7 +123,8 @@ class ReferencePulseAverage:
 def flag_relevance(snapshot):
     """Display-only applicability; never modify/log a different bit value.
 
-    Idle-only labels follow the ECM idle indication, not an RPM guess.
+    MW2's idle-only AIR indication follows the ECM idle indication.
+    MWAF1 b5 stays visible: A179 logs assert it outside the MW2 idle state.
     Unexpected asserted TCC/A-C-disable states remain visible.
     """
     if snapshot.data_standard.startswith('legacy_'):
@@ -140,7 +141,7 @@ def flag_relevance(snapshot):
             applies=True
         elif snapshot.profile=='1227747' and (register,bit)==('MWAF1',0):
             applies=False  # Published A058 explicitly says this indication is unreliable.
-        elif (register,bit) in (('MW2',1),('MWAF1',5)):
+        elif (register,bit)==('MW2',1):
             applies=idle
         elif (register,bit)==('MCU2IO',3):
             applies=asserted or (running and not park_neutral and snapshot.speed_mph > 0)

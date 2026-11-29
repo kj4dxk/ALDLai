@@ -39,10 +39,23 @@ class ApplicabilityTests(unittest.TestCase):
         idle=self.flags(raw)
         raw[0]=0
         driving=self.flags(raw)
-        for key in [('MW2',1),('MWAF1',5)]:
+        for key in [('MW2',1)]:
             self.assertTrue(idle[key]);self.assertFalse(driving[key])
+        self.assertTrue(idle[('MWAF1',5)])
+        self.assertTrue(driving[('MWAF1',5)])
         self.assertTrue(driving[('MWAF1',7)])
         self.assertTrue(driving[('MWAF1',6)])
+
+    def test_b5_values_visible_without_idle_and_when_stopped(self):
+        from van_display import display_values,SENSORS
+        from g2500_aldl.decoder import DecoderConfig
+        flag_index=next(i for i,row in enumerate(FLAG_ROWS) if row[:2]==('MWAF1',5))
+        for rpm_byte in (0,40):
+            for bit_value in (0,32):
+                raw=bytearray(23);raw[7]=rpm_byte;raw[14]=bit_value
+                sample=decode_frame(raw,DecoderConfig(data_standard='a179'))
+                self.assertTrue(flag_relevance(sample)[flag_index])
+                self.assertEqual(display_values(sample)[len(SENSORS)+flag_index],bool(bit_value))
 
     def test_unexpected_assertions_stay_visible(self):
         raw=bytearray(23);raw[7]=30;raw[16]=144
