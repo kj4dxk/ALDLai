@@ -48,11 +48,30 @@ SENSORS = (
     ('SCALED_TPS', 'ECM-scaled Throttle Position - %', 'scaled_tps_percent', '.1f'),
 )
 
-def display_values(snapshot):
-    values = [str(snapshot.raw_fields[name]) for name in FIELDS]
-    for _, _, attribute, spec in SENSORS:
+# These are magnitude bytes with an encoding range of 0..255. This percentage
+# describes the byte range, not a calibrated sensor/physical percentage.
+RAW_PERCENT_FIELDS = frozenset({
+    'IAC','CT','MPH','MAP','RPM','TPS','O2','VOLT',
+    'SWITCH_VOLTAGE','IDLE_RPM','SCALED_TPS',
+})
+RAW_UNITS = {'IAC':'steps','INT':'counts','BLM':'counts',
+             'KNOCK_CNT':'events','O2_CNT':'counts'}
+SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
+                'V','V','events','counts','counts','V','RPM','%')
+
+def display_values(snapshot, latest=False):
+    values = []
+    for name in FIELDS:
+        raw = snapshot.raw_fields[name]
+        if name in RAW_PERCENT_FIELDS:
+            value,unit = f'{100 * raw / 255:.1f}','%'
+        else:
+            value,unit = str(raw),RAW_UNITS.get(name,'')
+        values.append(value + (' '+unit if latest and unit else ''))
+    for (_, _, attribute, spec),unit in zip(SENSORS,SENSOR_UNITS):
         value = getattr(snapshot, attribute)
-        values.append(str(value) if spec == 'int' else format(value, spec))
+        text = str(value) if spec == 'int' else format(value, spec)
+        values.append(text + (' '+unit if latest and unit else ''))
     values += ['YES' if snapshot.closed_loop else 'NO',
                ','.join(str(t.code) for t in snapshot.trouble_codes) or 'NONE']
     return values
@@ -128,8 +147,8 @@ class VanDisplay:
             pass
 
     def rows(self):
-        rows=[('section','RAW DATA - decimal payload counts')]
-        rows += [('data',name,full) for name,full in zip(FIELDS,RAW_NAMES)]
+        rows=[('section','RAW DATA - magnitudes as % of 0..255; IDs / flags / counters stay numeric')]
+        rows += [('data',name,full + (' [% byte range]' if name in RAW_PERCENT_FIELDS else '')) for name,full in zip(FIELDS,RAW_NAMES)]
         rows += [('section','DECODED SENSOR DATA - US units')]
         rows += [('data',name,full) for name,full,_,_ in SENSORS]
         rows += [('section','STATUS')]
@@ -148,6 +167,7 @@ class VanDisplay:
         size=max(8,min(22,int(row_height*0.78)))
         font=('Consolas',-size)
         bold=('Consolas',-size,'bold')
+        name_font=('Consolas',-max(6,round(size*0.75)))
         title=('Consolas',-max(12,min(24,size+3)),'bold')
         c.create_text(10,14,text='1992 GMC G2500  |  5.7L TBI  |  ALDLai',anchor='w',fill=GREEN,font=title)
         status=self.status
@@ -160,9 +180,10 @@ class VanDisplay:
         c.create_text(10,61,text='Newest at left; older readings march to the right.  Close window to disconnect.',anchor='w',fill=GREEN,font=('Consolas',-max(8,size-2)))
         measure=tkfont.Font(font=font)
         acronym_width=max(measure.measure(row[1]) for row in rows if row[0]=='data')+14
-        name_width=max(measure.measure(row[2]) for row in rows if row[0]=='data')+14
+        name_measure=tkfont.Font(font=name_font)
+        name_width=max(name_measure.measure(row[2]) for row in rows if row[0]=='data')+14
         start=acronym_width+name_width
-        value_width=max(80,measure.measure('00:00:00')+14)
+        value_width=max(80,measure.measure('255 counts')+14)
         columns=max(1,int((w-start)/value_width))
         value_width=(w-start)/columns
         boundaries=[0,acronym_width,start]+[start+value_width*i for i in range(1,columns+1)]
@@ -181,9 +202,9 @@ class VanDisplay:
             else:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
-                self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,font)
+                self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 for j in range(min(columns,len(self.history))):
-                    self.text(start+j*value_width+4,yy+row_height/2,self.history[j][1][value_row],value_width-8,bold if j==0 else font)
+                    self.text(start+j*value_width+4,yy+row_height/2,self.history[j][2 if j==0 else 1][value_row],value_width-8,bold if j==0 else font)
                 value_row+=1
         end=top+(len(rows)+1)*row_height
         for xx in boundaries:c.create_line(xx,top,xx,end,fill=GRID)
@@ -207,7 +228,7 @@ class VanDisplay:
             if kind=='status':self.status=value
             elif kind=='frame':
                 timestamp,snapshot,received=value
-                self.history.appendleft((timestamp,display_values(snapshot)))
+                self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True)))
                 self.last_frame=received;self.frame_count+=1
                 self.status=f'LIVE  |  D2XX 4800  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         self.paint()
