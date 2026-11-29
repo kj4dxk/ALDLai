@@ -321,6 +321,7 @@ class VanDisplay:
         self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
         self.frame_count = 0
         self.latest_o2_voltage = None
+        self.latest_snapshot=None
         self.closing = False
         self.restart_settings=None
         self.previous_log_errors=[]
@@ -366,6 +367,7 @@ class VanDisplay:
             self.history.clear();self.recorded_history=None
             self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             self.last_frame=None;self.frame_count=0;self.latest_o2_voltage=None
+            self.latest_snapshot=None
             self.logger=WinALDLLogger(directory=self.log_directory,decoder_config=self.settings.decoder,
                                      started=change['received'])
             self.start_mqtt()
@@ -436,6 +438,9 @@ class VanDisplay:
         if w<100 or h<100:return
         c.delete('all')
         rows=self.rows()
+        from g2500_aldl.nominals import sensor_references,sensor_names,flag_reference,is_reference_pulse
+        references=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot)
+        names=sensor_names(self.settings.decoder)
         focused=getattr(self,'active_page','Dashboard')=='Focused'
         if focused:rows=[r for r in rows if r[0]!='dtc' and not (r[0]=='section' and r[1]=='FAULT CODES')]
         top,bottom=(8 if focused else 77),12
@@ -454,7 +459,7 @@ class VanDisplay:
         name_measure=tkfont.Font(font=name_font)
         name_width=min(w*.35,max(name_measure.measure(row[2]) for row in rows if row[0] in ('data','flag','derived'))+14)
         nominal_width=max(measure.measure('NOMINAL'),
-                          max(measure.measure(v) for v in SENSOR_NOMINALS))+14
+                          max(measure.measure(v) for v in references.values()))+14
         nominal_width=min(nominal_width,w*.18)
         nominal_start=acronym_width+name_width
         start=nominal_start+nominal_width
@@ -491,8 +496,11 @@ class VanDisplay:
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 legacy=self.settings.decoder.data_standard.startswith('legacy_')
-                nominal='' if legacy else (('' if self.settings.decoder.profile=='1227747' else '46.7-100 %') if row[0]=='derived' else (SENSOR_NOMINALS+FLAG_NOMINALS)[value_row])
-                if row[0]=='flag' and row[4:6]==('MW2',2):
+                if row[0]=='data':nominal=references[names[value_row]]
+                elif row[0]=='derived':nominal='' if self.settings.decoder.profile=='1227747' else '46.7-100 %'
+                elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
+                else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
+                if row[0]=='flag' and is_reference_pulse(row[2]):
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
                     cy=yy+row_height/2
@@ -617,6 +625,7 @@ class VanDisplay:
                     self.history.clear();self.drp_average=ReferencePulseAverage()
                     self.recorded_history=None
                 self.latest_o2_voltage=snapshot.oxygen_voltage
+                self.latest_snapshot=snapshot
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
                                          flag_relevance(snapshot),
                                          self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4))))
@@ -643,6 +652,7 @@ class VanDisplay:
                                      flag_relevance(snapshot),
                                      average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4))))
         self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
+        self.latest_snapshot=saved.rows[-1].snapshot
 
     def open_specification(self):
         if self.settings.decoder.data_standard.startswith('legacy_'):
@@ -727,6 +737,7 @@ class VanDisplay:
 
     def apply_vehicle(self,application):
         self.restart_settings=AppConfig.load()
+        self.show_dashboard()
         self.close()
 
     def toggle_sidebar(self):

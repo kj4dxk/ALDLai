@@ -38,7 +38,7 @@ def save_selection(application,path=None):
 def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=None):
     import tkinter as tk
     from tkinter import ttk,messagebox
-    from .touch_ui import pixels,touch_list,touch_text
+    from .touch_ui import pixels,touch_list,touch_text,SaveButtonPulse
     path=Path(path or default_config_path())
     current=read_toml(path).get('selection',{}) if path.exists() else {}
     window=parent
@@ -128,14 +128,18 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     def save():
         if not table.selection():return
         selected=visible[int(table.selection()[0])]
-        try:save_selection(selected,path)
+        try:
+            save_selection(selected,path)
+            if on_save:on_save(selected)
         except (OSError,ValueError) as exc:
-            messagebox.showerror('Unable to save configuration',str(exc),parent=window);return
-        if on_save:on_save(selected)
+            messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
+        pulse.stop()
     if actions_parent is None:
         buttons=ttk.Frame(frame);buttons.grid(row=6,column=0,sticky='ew',pady=(8,0))
     else:buttons=actions_parent
-    ttk.Button(buttons,text='Save and connect',command=save).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
+    save_button=ttk.Button(buttons,text='Save and connect',command=save)
+    save_button.pack(side='top' if actions_parent else 'left',fill='x',pady=4)
+    pulse=SaveButtonPulse(save_button)
     ttk.Button(buttons,text='Cancel',command=on_cancel or frame.destroy).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
     def selected(view,kind):
         nonlocal year,engine
@@ -149,6 +153,7 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     table.bind('<Configure>',label_choices)
     refresh()
     frame.year_list=year_list;frame.engine_list=engine_list;frame.ecu_list=table
+    frame.save_button=save_button;frame.save_pulse=pulse
     return frame
 
 def choose_vehicle(parent,path=None):

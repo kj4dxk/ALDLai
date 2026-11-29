@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.0146**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
+Current version: **2026.11.29.0206**. Active hardware scope: **FT232R direct USB through FTDI D2XX**. The existing COM reader is retained without further development.
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
@@ -21,6 +21,10 @@ always-visible, directly tappable lists, with no dropdowns. Rows and controls us
 48-DIP touch targets scaled for display DPI. Swipe lists or notes to scroll;
 swiping a choice list does not select another item. Changing year updates the
 available engines and ECUs immediately.
+**Save and connect** pulses while Config is open and returns to Dashboard after
+a successful save. **Nominal** references are available for every vehicle choice,
+with shared references and engine/family overrides; unknown values stay blank.
+[Reference conditions and sources](docs/Nominals-Per-Profile.md).
 **Focused**, immediately after Dashboard, shows the same sensor/flag table,
 nominals, colors, and history without vehicle headings, fault-code block,
 logging footer, or MQTT status. Logging and publication continue while viewing it.

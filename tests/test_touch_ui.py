@@ -6,6 +6,24 @@ from g2500_aldl.selection import build_chooser
 from g2500_aldl.touch_ui import pixels
 
 class TouchChooserTests(unittest.TestCase):
+    def test_save_pulse_stops_on_success_and_survives_save_error(self):
+        from unittest.mock import patch
+        root=tk.Tk();root.geometry('1200x950')
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                saved=[]
+                frame=build_chooser(root,Path(folder)/'config.toml',on_save=saved.append)
+                root.update()
+                pulse=frame.save_pulse
+                pulse.started-=1;pulse.tick()
+                self.assertNotEqual(pulse.style.lookup(pulse.name,'background'),'#245b37')
+                with patch('g2500_aldl.selection.save_selection',side_effect=OSError('test')),patch('tkinter.messagebox.showerror') as error:
+                    frame.save_button.invoke();error.assert_called_once()
+                self.assertTrue(pulse.running);self.assertFalse(saved)
+                frame.save_button.invoke()
+                self.assertEqual(len(saved),1);self.assertFalse(pulse.running)
+        finally:root.destroy()
+
     def tearDown(self):
         import gc
         gc.collect()
