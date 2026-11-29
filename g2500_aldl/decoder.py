@@ -1,12 +1,15 @@
 """Decode the 23-byte WinALDL 16144288 profile for the 1992 L05 G van.
 
 Input is an already framed and bit-decoded ALDL payload, NOT USB/UART bytes.
-Conversions follow WinALDL 1.10a, including its approximate voltage scales.
+DecoderConfig(data_standard="a179") selects the published A179 conversions.
+The explicit legacy/default API mode preserves WinALDL 1.10a numeric output.
+The live application selects A179 through its TOML profile.
 """
 from dataclasses import asdict, dataclass
 from math import isfinite
 from struct import pack, unpack
-from ._tables import CONSTANTS as C, DTC_LABELS, FIELDS, FLAG_LABELS
+from ._tables import CONSTANTS as C, FIELDS
+from .a179 import FLAG_LABELS, DTC_LABELS, coolant_c as a179_coolant
 
 PROFILE = '16144288'
 EXPECTED_ECM = '16146299'
@@ -23,8 +26,11 @@ def _f32(value: float) -> float:
 class DecoderConfig:
     tps_min_voltage: float = 0.54
     tps_max_voltage: float = 4.60
+    data_standard: str = 'winaldl'
 
     def __post_init__(self):
+        if self.data_standard not in ('winaldl','a179'):
+            raise ValueError('Unknown decoding standard')
         lo, hi = self.tps_min_voltage, self.tps_max_voltage
         if not all(isinstance(v, (int, float)) and isfinite(v) for v in (lo, hi)):
             raise ValueError('TPS limits must be finite numbers')
@@ -98,12 +104,7 @@ class Snapshot:
 
     @property
     def flags(self) -> tuple[Flag, ...]:
-        # Keep combined application labels where the executable does not distinguish them.
-        labels = {k: list(v) for k, v in FLAG_LABELS.items()}
-        labels['MW2'][1] = 'OL Idle Flag'
-        labels['MW2'][6] = '1st time Idle Flag'
-        labels['MWAF1'][5] = 'CL Idle'
-        labels['MWAF1'][3] = 'AF Cold Park'
+        labels=FLAG_LABELS
         return tuple(Flag(name, bit, label, bool(self.raw[FIELDS.index(name)] & (1 << bit)))
                      for name, group in labels.items() for bit, label in enumerate(group))
 
@@ -158,22 +159,23 @@ def decode_frame(payload: bytes | bytearray | memoryview,
         config = DecoderConfig()
     if not isinstance(config, DecoderConfig):
         raise TypeError('config must be DecoderConfig')
-    temp = coolant_temperature(raw[4])
-    tps = _f32(raw[8] * C['0x449ae0'])
+    a179=config.data_standard=='a179'
+    temp = _f32(a179_coolant(raw[4])) if a179 else coolant_temperature(raw[4])
+    tps = _f32(raw[8] * (5/255 if a179 else C['0x449ae0']))
     lo, hi = _f32(config.tps_min_voltage), _f32(config.tps_max_voltage)
     # WinALDL intentionally permits negative or >100% results; do not clamp.
     return Snapshot(
         raw=raw, prom_id=raw[1] * 256 + raw[2],
         coolant_c=temp,
-        coolant_f=_f32(temp * C['0x449af0'] * C['0x449aec'] + C['0x449ae8']),
-        speed_kph=_f32(raw[5] * C['0x449ae4']),
-        map_voltage=_f32(raw[6] * C['0x449ae0']),
+        coolant_f=_f32(temp*1.8+32) if a179 else _f32(temp * C['0x449af0'] * C['0x449aec'] + C['0x449ae8']),
+        speed_kph=_f32(raw[5] * (1.609344 if a179 else C['0x449ae4'])),
+        map_voltage=_f32(raw[6] * (5/255 if a179 else C['0x449ae0'])),
         map_kpa=_f32((raw[6] + C['0x449adc']) * C['0x449ad8']),
         rpm=raw[7] * 25, tps_voltage=tps,
         tps_percent=_f32((tps - lo) * C['0x449c40'] / (hi - lo)),
-        oxygen_voltage=_f32(raw[10] * C['0x449ad4']),
+        oxygen_voltage=_f32(raw[10]/226) if a179 else _f32(raw[10] * C['0x449ad4']),
         battery_voltage=_f32(raw[15] * C['0x449af4']),
         switch_voltage=_f32(raw[20] * C['0x449af4']),
         idle_rpm=_f32(raw[21] * C['0x449b2c']),
-        scaled_tps_percent=_f32(raw[22] * C['0x449b28']),
+        scaled_tps_percent=_f32(raw[22]/2.55) if a179 else _f32(raw[22] * C['0x449b28']),
         closed_loop=bool(raw[14] & 0x80))

@@ -20,7 +20,7 @@ class ApplicabilityTests(unittest.TestCase):
     def test_unexpected_assertions_stay_visible(self):
         raw=bytearray(23);raw[7]=30;raw[16]=144
         self.assertFalse(self.flags(raw)[('MCU2IO',3)])
-        self.assertFalse(self.flags(raw)[('MCU2IO',2)])
+        self.assertTrue(self.flags(raw)[('MCU2IO',2)])
         raw[16]|=12
         self.assertTrue(self.flags(raw)[('MCU2IO',3)])
         self.assertTrue(self.flags(raw)[('MCU2IO',2)])

@@ -49,7 +49,8 @@ class AppConfig:
         if not isinstance(serial, str) or not serial or type(baud) is not int or baud <= 0:
             raise ValueError('Invalid FT232R transport settings')
         return cls(profile_path, profile['vehicle'], profile['ecu'],
-                   DecoderConfig(decoder['tps_min_voltage'], decoder['tps_max_voltage']),
+                   DecoderConfig(decoder['tps_min_voltage'], decoder['tps_max_voltage'],
+                                 decoder.get('data_standard','a179')),
                    serial, baud)
 
     @property

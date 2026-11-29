@@ -15,8 +15,9 @@ visible. This is an applicability aid, not a complete lockup eligibility test.
 GM TCC diagnostic description (same engine family):
 https://www.73-87chevytrucks.com/techinfo/7387CKMans/Fuel_Emissions/X8736_1987_GMC_Light_Duty_Truck_Fuel_and_Emissions_Including_Driveability.pdf
 
-A/C Disabled: an inactive bit is gray with No A/C Requested set. An asserted
-bit remains visible. Application-specific equipment is not inferred absent.
+A179 correction: MCU2IO bit2 is the governor overspeed light, always relevant;
+bit6 is FRTH, explicitly unused and gray. Shared WinALDL A/C-disable/kicker
+labels and the associated A/C relevance rule have been removed.
 
 O2 Rich: gray only engine-off. Open-loop rich/lean remains informative, so
 open-loop status does not itself gray it. Coolant temperature alone does not

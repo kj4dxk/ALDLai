@@ -19,6 +19,7 @@ mask_verified = false
 datastream = "A179"
 
 [decoder]
+data_standard = "a179"
 winaldl_profile = "16144288"
 implemented = true
 frame_bytes = 23

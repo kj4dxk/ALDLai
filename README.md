@@ -109,3 +109,20 @@ uses the conditional tomli dependency. Restart the app to apply config edits.
 ### A179 reference specification
 
 The unchanged [A179.DS](research/A179.DS) reference is copied from [rchipka/Arduino-ALDL-160-baud on GitHub](https://github.com/rchipka/Arduino-ALDL-160-baud/blob/master/datastreams/A179.DS). Retrieval and source details are in [A179-SOURCE.txt](research/A179-SOURCE.txt).
+
+
+### A179 application-specific decoding
+
+The active van profile selects `data_standard = "a179"`. Published A179 voltage,
+rescaled-TPS and interpolated coolant-table conversions now feed the display,
+MQTT and new logs. The library's `DecoderConfig()` default remains legacy
+WinALDL numeric behavior for compatibility; use
+`DecoderConfig(data_standard="a179")` explicitly in other callers. Application
+flag labels and reserved DTC meanings follow A179. In particular, MW2 bit6 means
+**regular idle when 1, first-time idle when 0**; MCU2IO bit2 is the governor
+overspeed light, and bit6 is unused. See [A179-Audit.txt](docs/A179-Audit.txt).
+
+New live logs use application-specific flag/DTC headers in the same 88-column
+TSV structure and have a `.meta.toml` sidecar recording the decoding standard
+and TPS endpoints. Keep the sidecar with its log. The parser reads it
+automatically; old logs without a sidecar retain legacy interpretation.

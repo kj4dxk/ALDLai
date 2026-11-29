@@ -31,7 +31,7 @@ SENSORS = (
     ('RPM', 'Engine Speed', 'rpm', 'int'),
     ('TPS', 'Throttle Position', 'tps_percent', '.1f'),
     ('INT', 'Integrator - short-term fuel trim', 'integrator', 'int'),
-    ('O2', 'Oxygen Sensor', 'oxygen_voltage', '.3f'),
+    ('O2', 'Oxygen Sensor - filtered voltage', 'oxygen_voltage', '.3f'),
     ('VOLT', 'Battery / System Voltage', 'battery_voltage', '.1f'),
     ('KNOCK_CNT', 'Knock Event Counter', 'knock_count', 'int'),
     ('BLM', 'Block Learn Multiplier - learned trim', 'block_learn', 'int'),
@@ -51,20 +51,20 @@ SENSOR_NOMINALS = ('', '5-30 steps', '196-222 °F', '0 MPH', '101.325 kPa',
                    '', '128 counts', '', '', '525 RPM', '0 %')
 FLAG_NOMINALS = ('0', '', '', '0', '0', '0', '', '1',
                  '0', '', '0', '', '', '', '1', '',
-                 '', '', '', '0', '1', '1', '', '1')
+                 '', '', '', '0', '1', '', '', '1')
 
 DTC_NAMES = {
     12: 'Engine not running', 13: 'Oxygen sensor circuit',
     14: 'Coolant temperature high', 15: 'Coolant temperature low',
     21: 'Throttle position high', 22: 'Throttle position low',
-    23: 'Intake air temperature low', 24: 'Vehicle speed sensor',
-    25: 'Intake air temperature high', 31: 'Governor failure',
+    23: 'Not used', 24: 'Vehicle speed sensor',
+    25: 'Not used', 31: 'Not used',
     32: 'Exhaust gas recirculation', 33: 'Manifold absolute pressure high',
     34: 'Manifold absolute pressure low', 35: 'Not used', 41: 'Not used',
     42: 'Electronic spark timing', 43: 'Electronic spark control / knock',
     44: 'Oxygen sensor lean', 45: 'Oxygen sensor rich', 51: 'PROM error',
     52: 'Calibration pack missing', 53: 'Not used', 54: 'Fuel pump relay failure',
-    55: 'Analog-to-digital unit error',
+    55: 'ADU error',
 }
 
 
@@ -75,29 +75,29 @@ def dtc_text(snapshot):
 
 # WinALDL flag registers/bits, with abbreviations expanded for this van.
 FLAG_ROWS = (
-    ('MW2',0,'MW2 VSS','Vehicle speed sensor pulse occurred'),
-    ('MW2',1,'MW2 OL IDLE','Open-loop idle'),
-    ('MW2',2,'MW2 DRP','Distributor reference pulse occurred'),
+    ('MW2',0,'MW2 VSS','Road speed pulse occurred (6.25 ms check)'),
+    ('MW2',1,'MW2 OL IDLE','Open-loop idle for AIR switch engagement'),
+    ('MW2',2,'MW2 DRP','Reference pulse occurred (6.25 ms check)'),
     ('MW2',3,'MW2 TEST','Factory test mode'),
     ('MW2',4,'MW2 DIAG','Diagnostic mode'),
     ('MW2',5,'MW2 ALDL','Assembly Line Diagnostic Link mode'),
-    ('MW2',6,'MW2 FIRST IDLE','First-time idle (since engine start)'),
+    ('MW2',6,'MW2 REG IDLE','Regular idle (0=first time, 1=regular)'),
     ('MW2',7,'MW2 IDLE','Idle'),
-    ('MWAF1',0,'MWAF1 FLOOD','Clear flood / not closed loop'),
-    ('MWAF1',1,'MWAF1 BLM','Block Learn Multiplier enabled'),
-    ('MWAF1',2,'MWAF1 LOW BAT','Low battery - idle control inhibited'),
-    ('MWAF1',3,'MWAF1 AF PARK','Air/fuel cold park'),
+    ('MWAF1',0,'MWAF1 FLOOD','Cranked in clear-flood mode'),
+    ('MWAF1',1,'MWAF1 BLM','Learn storage enabled'),
+    ('MWAF1',2,'MWAF1 LOW BAT','Low battery'),
+    ('MWAF1',3,'MWAF1 AF PARK','Cold Park-to-Drive air/fuel decay complete'),
     ('MWAF1',4,'MWAF1 ASYNC','Asynchronous fuel delivery'),
-    ('MWAF1',5,'MWAF1 CL IDLE','Closed-loop idle'),
+    ('MWAF1',5,'MWAF1 CL IDLE','Closed loop for open-loop-idle condition'),
     ('MWAF1',7,'MWAF1 CL','Closed-loop oxygen feedback active'),
     ('MWAF1',6,'MWAF1 RICH','Rich mixture'),
-    ('MCU2IO',0,'MCU2IO AIR','Air switch / fan 1 / idle-kicker light'),
-    ('MCU2IO',1,'MCU2IO DIVERT','Air diversion / fan 2'),
-    ('MCU2IO',2,'MCU2IO AC OFF','Air conditioning disabled'),
+    ('MCU2IO',0,'MCU2IO AIR','AIR switch solenoid engaged'),
+    ('MCU2IO',1,'MCU2IO DIVERT','AIR divert solenoid engaged'),
+    ('MCU2IO',2,'MCU2IO OF3','Governor overspeed light'),
     ('MCU2IO',3,'MCU2IO TCC','Torque converter clutch locked'),
     ('MCU2IO',4,'MCU2IO PN','Park / neutral input'),
-    ('MCU2IO',5,'MCU2IO NO HIGH','Not in high gear'),
-    ('MCU2IO',6,'MCU2IO KICKER','Idle-kicker switch / heated windshield'),
+    ('MCU2IO',5,'MCU2IO NO HIGH','High-gear switch (0=high gear active)'),
+    ('MCU2IO',6,'MCU2IO FRTH','Not used'),
     ('MCU2IO',7,'MCU2IO NO AC','No air-conditioning request'),
 )
 
@@ -122,7 +122,6 @@ def flag_relevance(snapshot):
     running=snapshot.rpm > 0
     idle=running and bool(snapshot.raw_fields['MW2'] & 0x80)
     park_neutral=bool(snapshot.raw_fields['MCU2IO'] & 0x10)
-    no_ac=bool(snapshot.raw_fields['MCU2IO'] & 0x80)
     relevance=[]
     for register,bit,_,_ in FLAG_ROWS:
         asserted=bool(snapshot.raw_fields[register] & (1 << bit))
@@ -131,8 +130,8 @@ def flag_relevance(snapshot):
             applies=idle
         elif (register,bit)==('MCU2IO',3):
             applies=asserted or (running and not park_neutral and snapshot.speed_mph > 0)
-        elif (register,bit)==('MCU2IO',2):
-            applies=asserted or not no_ac
+        elif (register,bit)==('MCU2IO',6):
+            applies=False  # A179 explicitly reserves FRTH.
         elif (register,bit)==('MWAF1',6):
             applies=running  # Rich/lean remains useful in open loop too.
         relevance.append(applies)
@@ -220,7 +219,7 @@ class VanDisplay:
         self.frame_count = 0
         self.latest_o2_voltage = None
         self.closing = False
-        self.logger=WinALDLLogger()
+        self.logger=WinALDLLogger(decoder_config=self.settings.decoder)
         self.mqtt=None
         self.mqtt_error=''
         try:

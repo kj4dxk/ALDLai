@@ -32,8 +32,13 @@ def read_winaldl_log(path, config: DecoderConfig | None = None):
     """Yield typed rows. RAW: columns are decimal payload bytes, not UART samples.
 
     A file without RAW columns cannot be reconstructed reliably and is rejected.
-    The logger does not store the sensor-unit selection or TPS calibration.
+    Old WinALDL logs have no metadata. New ALDLai logs include a .meta.toml
+    sidecar identifying conversions and TPS endpoints; US sensor units are used.
     """
+    metadata=Path(path).with_suffix('.meta.toml')
+    if config is None and metadata.exists():
+        from .configuration import read_toml
+        config=DecoderConfig(**read_toml(metadata)['decoder'])
     with Path(path).open('r',encoding='utf-8-sig',newline='') as f:
         reader=csv.DictReader(f,delimiter='\t')
         fields=reader.fieldnames or []
@@ -84,7 +89,13 @@ def validate_winaldl_log(path, config: DecoderConfig | None = None) -> LogValida
         for units in counts:
             expected={f'SENSOR:{name}':(value,places) for name,(value,places)
                       in _sensor_columns(row.snapshot,units).items()}
-            for groups in (FLAG_LABELS,DTC_LABELS):
+            groups_to_check=(FLAG_LABELS,DTC_LABELS)
+            metadata=Path(path).with_suffix('.meta.toml')
+            from .configuration import read_toml
+            if metadata.exists() and read_toml(metadata)['decoder']['data_standard']=='a179':
+                from .a179 import FLAG_LABELS as a179_flags, DTC_LABELS as a179_dtcs
+                groups_to_check=(a179_flags,a179_dtcs)
+            for groups in groups_to_check:
                 for register,labels in groups.items():
                     byte=row.snapshot.raw_fields[register]
                     for bit,label in enumerate(labels):

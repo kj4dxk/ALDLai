@@ -46,7 +46,8 @@ class WinALDLLogger:
     Close drains/retries, then attempts a local TEMP recovery file if necessary.
     At most max_pending frames are retained; overflow is explicitly counted.
     """
-    def __init__(self,directory=None,retry_seconds=2,max_pending=10000):
+    def __init__(self,directory=None,retry_seconds=2,max_pending=10000,decoder_config=None):
+        self.decoder_config=decoder_config
         self.directory=Path(directory) if directory else documents_directory()/'WinALDL'
         self.retry_seconds=retry_seconds
         self.max_pending=max_pending
@@ -96,7 +97,19 @@ class WinALDLLogger:
             try:file=path.open('xb',buffering=0)
             except FileExistsError:continue
             try:
-                self._write_all(file,HEADER_BYTES);file.flush();os.fsync(file.fileno())
+                if self.decoder_config is not None:
+                    cfg=self.decoder_config
+                    metadata=(f'format_version = 1\n[decoder]\ndata_standard = "{cfg.data_standard}"\n'
+                              f'tps_min_voltage = {cfg.tps_min_voltage}\ntps_max_voltage = {cfg.tps_max_voltage}\n')
+                    with path.with_suffix('.meta.toml').open('x',encoding='utf-8') as meta:
+                        meta.write(metadata);meta.flush();os.fsync(meta.fileno())
+                header=HEADER_BYTES
+                if self.decoder_config is not None and self.decoder_config.data_standard=='a179':
+                    from .a179 import FLAG_LABELS as flags, DTC_LABELS as dtcs
+                    columns=HEADER[:40]+tuple(register+':'+label for groups in (flags,dtcs)
+                                              for register,labels in groups.items() for label in labels)
+                    header=('\t'.join(columns)+'\r\n').encode('utf-8')
+                self._write_all(file,header);file.flush();os.fsync(file.fileno())
             except BaseException:
                 try:file.close()
                 except OSError:pass

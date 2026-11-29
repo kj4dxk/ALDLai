@@ -21,16 +21,16 @@ class DecoderTests(unittest.TestCase):
                 self.assertEqual([(f.register,f.bit) for f in active],[(register,bit)])
         payload=bytearray(23);payload[14]=128
         self.assertTrue(decode_frame(payload).closed_loop)
-        self.assertEqual([f.label for f in decode_frame(payload).flags if f.set],['Closed Loop Flag'])
+        self.assertEqual([f.label for f in decode_frame(payload).flags if f.set],['Closed-loop oxygen feedback active'])
 
     def test_van_specific_flag_names_match_source_bit_positions(self):
         flags={(f.register,f.bit):f.label for f in decode_frame(bytes(23)).flags}
-        self.assertEqual(flags['MW2',1],'OL Idle Flag')
-        self.assertEqual(flags['MW2',6],'1st time Idle Flag')
-        self.assertEqual(flags['MWAF1',3],'AF Cold Park')
-        self.assertEqual(flags['MWAF1',5],'CL Idle')
-        self.assertEqual(flags['MWAF1',2],'Low Battery (IAC Inhibited)')
-        self.assertEqual(flags['MWAF1',4],'Asynchronous Fuel Flag')
+        self.assertEqual(flags['MW2',1],'Open-loop idle for AIR switch engagement')
+        self.assertEqual(flags['MW2',6],'Regular idle (0=first time, 1=regular)')
+        self.assertEqual(flags['MWAF1',3],'Cold Park-to-Drive air/fuel decay complete')
+        self.assertEqual(flags['MWAF1',5],'Closed loop for open-loop-idle condition')
+        self.assertEqual(flags['MWAF1',2],'Low battery')
+        self.assertEqual(flags['MWAF1',4],'Asynchronous pulse')
 
     def test_diagnostic_bit_order(self):
         # Table is low-bit first: VSS=bit0, engine-not-running=bit7.

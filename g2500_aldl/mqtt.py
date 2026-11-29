@@ -11,7 +11,7 @@ import threading
 import time
 
 from .decoder import decode_frame
-from ._tables import DTC_LABELS
+from .a179 import DTC_LABELS
 from .logging_io import documents_directory
 
 DEVICE_ID = 'aldlai_g2500'
