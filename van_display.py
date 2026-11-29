@@ -81,7 +81,7 @@ FLAG_ROWS = (
     ('MW2',3,'MW2 TEST','Factory test mode'),
     ('MW2',4,'MW2 DIAG','Diagnostic mode'),
     ('MW2',5,'MW2 ALDL','Assembly Line Diagnostic Link mode'),
-    ('MW2',6,'MW2 REG IDLE','Regular idle (0=first time, 1=regular)'),
+    ('MW2',6,'MW2 REG IDLE','Regular idle (⭕ first time; 🟢 regular)'),
     ('MW2',7,'MW2 IDLE','Idle'),
     ('MWAF1',0,'MWAF1 FLOOD','Cranked in clear-flood mode'),
     ('MWAF1',1,'MWAF1 BLM','Learn storage enabled'),
