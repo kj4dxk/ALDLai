@@ -14,6 +14,9 @@ import time
 from .decoder import decode_frame, DecoderConfig
 from .a179 import DTC_LABELS
 from .logging_io import documents_directory
+from .uptime import uptime_seconds
+
+UPTIME_INTERVAL=5
 
 DEVICE_ID = 'aldlai_g2500'
 BASE = 'aldlai/g2500'
@@ -166,6 +169,13 @@ def discovery_messages(config, decoder_config=None):
         'availability_topic': app_availability, 'qos': 1, 'retain': False,
         'entity_category': 'config', 'message_expiry_interval': {'seconds': 10},
     }))
+    result.append((f'{config.discovery_prefix}/sensor/{device_id}/uptime/config', {
+        'name':'Uptime','unique_id':device_id+'_uptime','device':device,
+        'state_topic':base+'/app/state','value_template':'{{ value_json.uptime }}',
+        'availability_topic':app_availability,'expire_after':15,
+        'unit_of_measurement':'s','device_class':'duration','state_class':'total_increasing',
+        'entity_category':'diagnostic','icon':'mdi:timer-outline','suggested_display_precision':0,
+    }))
     return result
 
 
@@ -241,10 +251,12 @@ class MQTTPublisher:
     def _run(self):
         previous = None
         availability = None
+        last_uptime=None
         try:
             while not self.stop.wait(0.1):
                 if not self.connected.is_set():
                     previous = availability = None
+                    last_uptime=None
                     continue
                 if self.discover.is_set():
                     self.discover.clear()
@@ -259,6 +271,13 @@ class MQTTPublisher:
                             self.discover.set()
                             break
                     previous = availability = None
+                    last_uptime=None
+                if self.stop.is_set():break
+                if not self.connected.is_set():continue
+                now=time.monotonic()
+                if last_uptime is None or now-last_uptime>=UPTIME_INTERVAL:
+                    info=self.client.publish(self.base+'/app/state',json.dumps({'uptime':uptime_seconds()}),qos=0,retain=False)
+                    if info.rc==0:last_uptime=now
                 with self.lock: latest = self.latest
                 fresh = latest is not None and time.monotonic()-latest[1] < 5
                 state = 'online' if fresh else 'offline'

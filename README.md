@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.1017**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.29.1028**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
 in the always-visible list and **Save and connect**. The list refreshes every
@@ -320,7 +320,7 @@ Retained discovery: `homeassistant/<sensor|binary_sensor>/aldlai_g2500/<key>/con
 JSON snapshots: `aldlai/g2500/state` (non-retained, one packet per received sample).
 Availability: `aldlai/g2500/availability` (retained, with an offline last will).
 The device is ALDLai GMC G2500: 16 sensor readings, 24 status bits, 24 stored DTC
-bits, stored fault-code list and count (67 entities including the Close Program button). Unused DTC bits are disabled
+bits, stored fault-code list and count (68 entities including the Close Program button and Uptime sensor). Unused DTC bits are disabled
 by default. Fault descriptions are attributes of the fault-code sensor. Stored
 DTCs are not represented as a claim that the fault is currently active.
 
@@ -329,6 +329,14 @@ No telemetry is replayed after a long outage: the publisher holds only the lates
 sample, marks the van offline after 5 seconds without frames, and each entity also
 expires after 10 seconds without a state packet. Closing the display disconnects
 MQTT and publishes offline. The only command topic is the application Close Program button; no ECM commands are provided.
+
+**Uptime** reports seconds since ALDLai started, using one monotonic process
+clock. It continues through cable/MQTT reconnects and Config changes, and resets
+on application restart. It appears in the display header and publishes every
+five seconds on `aldlai/g2500/app/state` (or the selected profile's equivalent),
+even without ECU data. This diagnostic duration sensor uses application-only
+availability and expires after 15 seconds without a heartbeat. Its seconds,
+duration and total-increasing metadata follows [ESPHome's uptime sensor](https://esphome.io/components/sensor/uptime/).
 
 The exact 1992 G2500 factory fuse-block diagram identifies 10 A ECM B as battery
 feed and 10 A ECM I as ignition feed. Clear Faults help now specifies ECM B, key

@@ -35,6 +35,30 @@ class Client:
 class MQTTTests(unittest.TestCase):
     def config(self): return MQTTConfig('pdeffenb.homeip.net', 'test-user', 'secret')
 
+    def test_uptime_heartbeat_without_ecm_and_after_mqtt_reconnect(self):
+        module=SimpleNamespace(Client=Client,CallbackAPIVersion=SimpleNamespace(VERSION2=2),MQTTv5=5)
+        clock=[123]
+        def wait_uptime(value):
+            deadline=time.monotonic()+3
+            while time.monotonic()<deadline:
+                if any(t==BASE+'/app/state' and json.loads(p)['uptime']==value for t,p,_ in client.messages):return
+                time.sleep(.01)
+            self.fail('Missing independent app uptime heartbeat')
+        with patch.dict('sys.modules',{'paho.mqtt.client':module}),patch('g2500_aldl.mqtt.UPTIME_INTERVAL',.05),patch('g2500_aldl.mqtt.uptime_seconds',side_effect=lambda:clock[0]):
+            publisher=MQTTPublisher(self.config());client=publisher.client
+            try:
+                publisher._on_connect(client,None,None,SimpleNamespace(is_failure=False),None)
+                wait_uptime(123)
+                self.assertIsNone(publisher.latest)
+                self.assertTrue(any(t==BASE+'/availability' and p=='offline' for t,p,_ in client.messages))
+                clock[0]=128;wait_uptime(128)
+                publisher._on_disconnect(client,None,None,None,None)
+                clock[0]=200
+                publisher._on_connect(client,None,None,SimpleNamespace(is_failure=False),None)
+                wait_uptime(200)
+                self.assertTrue(all(not options['retain'] for t,p,options in client.messages if t==BASE+'/app/state'))
+            finally:publisher.request_close();self.assertTrue(publisher.done.wait(3))
+
     def test_credentials_load_and_not_in_repr_or_payloads(self):
         config = self.config()
         self.assertNotIn('secret', repr(config))
@@ -51,9 +75,9 @@ class MQTTTests(unittest.TestCase):
 
     def test_discovery_matches_all_packet_fields_and_stable_unique_ids(self):
         configs = discovery_messages(self.config())
-        self.assertEqual(len(configs), 67)
-        self.assertEqual(len({p['unique_id'] for _, p in configs}), 67)
-        self.assertEqual(len({t for t, _ in configs}), 67)
+        self.assertEqual(len(configs), 68)
+        self.assertEqual(len({p['unique_id'] for _, p in configs}), 68)
+        self.assertEqual(len({t for t, _ in configs}), 68)
         packet = snapshot_packet(decode_frame(bytes(23)))
         self.assertEqual(len(packet['flags']), 24)
         self.assertEqual(len(packet['dtc']), 24)
@@ -64,6 +88,10 @@ class MQTTTests(unittest.TestCase):
                 self.assertEqual(p['command_topic'], CLOSE_TOPIC)
                 self.assertFalse(p['retain'])
                 self.assertEqual(p['availability_topic'], APP_AVAILABILITY)
+            elif p['name']=='Uptime':
+                self.assertEqual(p['availability_topic'],APP_AVAILABILITY)
+                self.assertEqual(p['state_topic'],BASE+'/app/state')
+                self.assertEqual(p['device_class'],'duration')
             else:
                 self.assertEqual(p['availability_mode'], 'all')
                 self.assertEqual(p['expire_after'], 10)
@@ -102,12 +130,12 @@ class MQTTTests(unittest.TestCase):
             self.assertEqual(client.messages, [])  # No network connection, no backlog.
             publisher._on_connect(client, None, None, SimpleNamespace(is_failure=False), None)
             wait_for(lambda: any(t == BASE+'/availability' and p == 'online' for t, p, _ in client.messages))
-            self.assertEqual(sum(t.endswith('/config') for t, _, _ in client.messages), 67)
+            self.assertEqual(sum(t.endswith('/config') for t, _, _ in client.messages), 68)
             self.assertTrue(all(k['retain'] for t, _, k in client.messages if t.endswith('/config')))
             states = [json.loads(p) for t, p, _ in client.messages if t == BASE+'/state']
             self.assertEqual(states[-1]['rpm'], 0)
             publisher._on_message(client, None, SimpleNamespace(topic='homeassistant/status', payload=b'online'))
-            wait_for(lambda: sum(t.endswith('/config') for t, _, _ in client.messages) == 134)
+            wait_for(lambda: sum(t.endswith('/config') for t, _, _ in client.messages) == 136)
             publisher.submit(decode_frame(bytes(23)), time.monotonic()-6)
             wait_for(lambda: client.messages[-1][1] == 'offline')
         finally:

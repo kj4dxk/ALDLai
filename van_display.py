@@ -18,6 +18,7 @@ from g2500_aldl.history import newest_history
 from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 from g2500_aldl.configuration import AppConfig
 from g2500_aldl.display_labels import short_label,full_label
+from g2500_aldl.uptime import uptime_text
 
 # Vehicle and cable selection come from Documents/ALDLai/config.toml.
 BACKGROUND = '#050909'
@@ -633,7 +634,7 @@ class VanDisplay:
                 age+='  |  -- Hz'
             if elapsed>4:status='NO FRESH DATA - showing last received values'
         self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)),color=self.data_status_color())
-        self.text(10,61,(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
+        self.text(10,61,'Uptime '+uptime_text()+' | '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
 
     def text(self,x,y,text,width,font,color=GREEN):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)

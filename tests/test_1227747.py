@@ -90,7 +90,7 @@ class C1500DecoderTests(unittest.TestCase):
         self.assertNotIn('idle_rpm',packet);self.assertNotIn('switch_voltage',packet)
         mqtt=MQTTConfig('localhost','user','password')
         messages=discovery_messages(mqtt,cfg)
-        self.assertEqual(len(messages),64)
+        self.assertEqual(len(messages),65)
         self.assertTrue(all('aldlai_c1500' in topic for topic,_ in messages))
         self.assertTrue(all(p.get('state_topic','aldlai/c1500').startswith('aldlai/c1500') for _,p in messages))
         self.assertEqual(messages[-1][1]['command_topic'],'aldlai/c1500/command/close')

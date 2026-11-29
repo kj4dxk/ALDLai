@@ -37,7 +37,7 @@ def smoke_test(output):
                 assert len(sample.sensors)==len(profile['sensors'])
                 assert discovery_messages(MQTTConfig('localhost','test','test'),cfg)
             assert hasattr(mqtt,'CallbackAPIVersion')
-            assert len(discovery_messages(MQTTConfig('localhost','test','test')))==67
+            assert len(discovery_messages(MQTTConfig('localhost','test','test')))==68
             resources=Path(__file__).resolve().parents[1]
             if report['frozen']:
                 report['build']=json.loads((resources/'build-info.json').read_text(encoding='utf-8'))
