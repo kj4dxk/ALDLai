@@ -41,20 +41,20 @@ SENSOR_UNITS = ('','steps','\N{DEGREE SIGN}F','MPH','kPa','RPM','%','counts',
 # WinALDL flag registers/bits, with abbreviations expanded for this van.
 FLAG_ROWS = (
     ('MW2',0,'MW2 VSS','Vehicle speed sensor pulse occurred'),
-    ('MW2',1,'MW2 OL IDLE','Open-loop idle flag'),
+    ('MW2',1,'MW2 OL IDLE','Open-loop idle'),
     ('MW2',2,'MW2 DRP','Distributor reference pulse occurred'),
     ('MW2',3,'MW2 TEST','Factory test mode'),
     ('MW2',4,'MW2 DIAG','Diagnostic mode'),
     ('MW2',5,'MW2 ALDL','Assembly Line Diagnostic Link mode'),
-    ('MW2',6,'MW2 FIRST IDLE','First-time idle flag'),
-    ('MW2',7,'MW2 IDLE','Idle flag'),
+    ('MW2',6,'MW2 FIRST IDLE','First-time idle (since engine start)'),
+    ('MW2',7,'MW2 IDLE','Idle'),
     ('MWAF1',0,'MWAF1 FLOOD','Clear flood / not closed loop'),
     ('MWAF1',1,'MWAF1 BLM','Block Learn Multiplier enabled'),
     ('MWAF1',2,'MWAF1 LOW BAT','Low battery - idle control inhibited'),
-    ('MWAF1',3,'MWAF1 AF PARK','Air/fuel cold-park flag'),
+    ('MWAF1',3,'MWAF1 AF PARK','Air/fuel cold park'),
     ('MWAF1',4,'MWAF1 ASYNC','Asynchronous fuel delivery'),
-    ('MWAF1',5,'MWAF1 CL IDLE','Closed-loop idle flag'),
-    ('MWAF1',6,'MWAF1 RICH','Rich mixture flag'),
+    ('MWAF1',5,'MWAF1 CL IDLE','Closed-loop idle'),
+    ('MWAF1',6,'MWAF1 RICH','Rich mixture'),
     ('MWAF1',7,'MWAF1 CL','Closed-loop oxygen feedback active'),
     ('MCU2IO',0,'MCU2IO AIR','Air switch / fan 1 / idle-kicker light'),
     ('MCU2IO',1,'MCU2IO DIVERT','Air diversion / fan 2'),
@@ -172,7 +172,7 @@ class VanDisplay:
         bold=('Consolas',-size,'bold')
         name_font=('Consolas',-max(6,round(size*0.75)))
         title=('Consolas',-max(12,min(24,size+3)),'bold')
-        c.create_text(10,14,text='1992 GMC G2500  |  5.7L TBI  |  ALDLai',anchor='w',fill=GREEN,font=title)
+        c.create_text(10,14,text='1992 GMC G2500  |  5.7L TBI  |  ALDLai',anchor='w',fill='#ffffff',font=title)
         status=self.status
         age=''
         if self.last_frame is not None:
@@ -191,17 +191,17 @@ class VanDisplay:
         value_width=(w-start)/columns
         boundaries=[0,acronym_width,start]+[start+value_width*i for i in range(1,columns+1)]
         header_y=top+row_height/2
-        self.text(5,header_y,'ACRONYM',acronym_width-10,bold)
-        self.text(acronym_width+5,header_y,'FULL NAME',name_width-10,bold)
+        self.text(5,header_y,'ACRONYM',acronym_width-10,bold,color='#ffffff')
+        self.text(acronym_width+5,header_y,'FULL NAME',name_width-10,bold,color='#ffffff')
         for i in range(columns):
             label=self.history[i][0] if i<len(self.history) else ('LATEST' if i==0 else f'-{i}')
-            self.text(start+i*value_width+4,header_y,label,value_width-8,bold)
+            self.text(start+i*value_width+4,header_y,label,value_width-8,bold,color='#ffffff')
         value_row=0
         for i,row in enumerate(rows,1):
             yy=top+i*row_height
             if row[0]=='section':
                 c.create_rectangle(0,yy,w,yy+row_height,fill='#071b12',outline='')
-                self.text(5,yy+row_height/2,row[1],w-10,bold)
+                self.text(5,yy+row_height/2,row[1],w-10,bold,color='#ffffff')
             else:
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
@@ -226,14 +226,14 @@ class VanDisplay:
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
         self.text(8,h-12,log_text,w-16,('Consolas',-max(8,size-2)))
 
-    def text(self,x,y,text,width,font):
+    def text(self,x,y,text,width,font,color=GREEN):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)
         f=self.fonts[font]
         text=str(text)
         if f.measure(text)>width:
             while text and f.measure(text+'...')>width:text=text[:-1]
             text+='...'
-        self.canvas.create_text(x,y,text=text,anchor='w',fill=GREEN,font=font)
+        self.canvas.create_text(x,y,text=text,anchor='w',fill=color,font=font)
 
     def poll(self):
         if self.closing:return
