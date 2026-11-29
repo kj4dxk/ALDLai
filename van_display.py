@@ -285,7 +285,16 @@ class VanDisplay:
                 self.text(5,yy+row_height/2,row[1],acronym_width-10,font)
                 self.text(acronym_width+5,yy+row_height/2,row[2],name_width-10,name_font)
                 nominal=(SENSOR_NOMINALS+FLAG_NOMINALS)[value_row]
-                self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
+                if row[0]=='flag' and nominal in ('0','1'):
+                    radius=min(8,row_height*0.28)
+                    cx=nominal_start+nominal_width/2
+                    cy=yy+row_height/2
+                    on=nominal=='1'
+                    c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
+                                  fill=GREEN if on else '#000000',
+                                  outline=GREEN if on else '#ff3030',width=2)
+                else:
+                    self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(min(columns,len(self.history))):
                     value=self.history[j][2 if j==0 else 1][value_row]
                     if row[0]=='flag':
