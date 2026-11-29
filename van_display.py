@@ -237,6 +237,12 @@ def receive(stop, messages, logger, mqtt=None, settings=None):
 class VanDisplay:
     def __init__(self, root, settings=None, offline=False, log_directory=None,setup_only=False):
         self.root = root
+        from pathlib import Path
+        icon=Path(__file__).resolve().parent/'assets'/'ALDLai.ico'
+        self.icon_error=None
+        try:
+            if icon.is_file():self.root.iconbitmap(default=str(icon))
+        except tk.TclError as exc:self.icon_error=str(exc)
         self.setup_only=setup_only
         self.resume_offline=offline
         self.offline=offline or setup_only
@@ -269,8 +275,8 @@ class VanDisplay:
         self.sidebar_subtitle.pack(fill='x',padx=18,pady=(0,26))
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
-        self.nav_icons={'Dashboard':'\ue80f','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
-        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),
+        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
+        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Log',self.show_log),
                              ('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
             row.pack_propagate(False)
@@ -297,7 +303,8 @@ class VanDisplay:
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
         self.dashboard=tk.Frame(self.view_host,bg=BACKGROUND);self.dashboard.pack(fill='both',expand=True)
-        self.pages={'Dashboard':self.dashboard};self.config_view=None
+        self.pages={'Dashboard':self.dashboard,'Focused':self.dashboard};self.config_view=None
+        self.log_refresh=0;self.log_path=None
         self.canvas = tk.Canvas(self.dashboard, bg=BACKGROUND, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.clear_button=self.nav_buttons['Clear Faults'];self.config_button=self.nav_buttons['Config']
@@ -318,13 +325,13 @@ class VanDisplay:
         self.previous_log_errors=[]
         self.logger=WinALDLLogger(directory=log_directory,decoder_config=self.settings.decoder)
         self.start_mqtt()
-        def restore_history():
+        def restore_history(directory,decoder,messages):
             try:
-                saved=newest_history(log_directory or documents_directory()/'WinALDL',self.settings.decoder)
-                self.messages.put(('recorded',saved))
+                saved=newest_history(directory,decoder)
+                messages.put(('recorded',saved))
             except (OSError,ValueError):
-                self.messages.put(('recorded',None))
-        threading.Thread(target=restore_history,daemon=True).start()
+                messages.put(('recorded',None))
+        threading.Thread(target=restore_history,args=(log_directory or documents_directory()/'WinALDL',self.settings.decoder,self.messages),daemon=True).start()
         self.worker = threading.Thread(target=self.stop.wait,daemon=True) if self.offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings), daemon=True)
         self.worker.start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
@@ -343,7 +350,8 @@ class VanDisplay:
             from g2500_aldl.configuration import read_toml, default_config_path
             try:
                 if 'mqtt' in read_toml(default_config_path()):
-                    self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: self.messages.put(('close',None)),decoder_config=self.settings.decoder)
+                    messages=self.messages
+                    self.mqtt=MQTTPublisher(MQTTConfig.load(),on_close=lambda: messages.put(('close',None)),decoder_config=self.settings.decoder)
                 else:self.mqtt_error='MQTT disabled'
             except (ImportError, ValueError, OSError):
                 self.mqtt_error='MQTT unavailable: check Documents/ALDLai/config.toml'
@@ -432,34 +440,19 @@ class VanDisplay:
         if w<100 or h<100:return
         c.delete('all')
         rows=self.rows()
-        top,bottom=77,12
+        focused=getattr(self,'active_page','Dashboard')=='Focused'
+        if focused:rows=[r for r in rows if r[0]!='dtc' and not (r[0]=='section' and r[1]=='FAULT CODES')]
+        top,bottom=(8 if focused else 77),12
         dtc = self.history[0][2][-1] if self.history else 'Waiting for data'
         # Reserve enough height for every fault description, including a full bitmap.
-        dtc_units = max(2, (len(dtc)+59)//60)
-        row_height=(h-top-bottom)/(len(rows)+dtc_units)
+        dtc_units = 0 if focused else max(2, (len(dtc)+59)//60)
+        row_height=(h-top-bottom)/(len(rows)+(1 if focused else dtc_units))
         size=max(8,min(22,int(row_height*0.78)))
         font=('Consolas',-size)
         bold=('Consolas',-size,'bold')
         name_font=('Consolas',-max(6,round(size*0.75)))
         title=('Consolas',-max(12,min(24,size+3)),'bold')
-        c.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
-        status=self.status
-        if self.recorded_history is not None:
-            saved=self.recorded_history
-            status=f'RECORDED {saved.timestamp(saved.rows[-1])} | {saved.path.name} | waiting for live data'
-        age=''
-        if self.last_frame is not None:
-            elapsed=time.monotonic()-self.last_frame
-            age=f'  |  last frame {elapsed:.1f}s ago'
-            if len(self.frame_times)>1:
-                span=self.frame_times[-1]-self.frame_times[0]
-                hz=(len(self.frame_times)-1)/span if span>0 else 0.0
-                age+=f'  |  {hz:.2f} Hz'
-            else:
-                age+='  |  -- Hz'
-            if elapsed>4:status='NO FRESH DATA - showing last received values'
-        self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
-        self.text(10,61,'Newest at left; older at right.  |  '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
+        if not focused:self.paint_dashboard_header(w,size,title)
         measure=tkfont.Font(font=font)
         acronym_width=min(w*.20,max(measure.measure(row[1]) for row in rows if row[0] in ('data','flag','derived'))+14)
         name_measure=tkfont.Font(font=name_font)
@@ -483,6 +476,7 @@ class VanDisplay:
         value_row=0
         yy=top+row_height
         horizontal=[top,yy]
+        dtc_y=dtc_end=top
         for row in rows:
             if row[0]=='section':
                 c.create_rectangle(0,yy,w,yy+row_height,fill='#071b12',outline='')
@@ -562,13 +556,34 @@ class VanDisplay:
         for yline in horizontal:
             c.create_line(0,yline,w,yline,fill=GRID)
         c.create_line(0,end,w,end,fill=GRID)
+        if focused:return
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
         if self.previous_log_errors:log_text+='  |  EARLIER LOG: '+self.previous_log_errors[-1]
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
         if self.setup_only:log_text='Choose your vehicle, then Save and connect. Settings: Documents/ALDLai/config.toml'
         self.footer.configure(text=log_text,wraplength=max(100,w-16),
-                              font=('Consolas',-max(8,size-2)))
+                              font=('Consolas',-max(self.touch_target*14//48,size-2)))
+
+    def paint_dashboard_header(self,w,size,title):
+        self.canvas.create_text(10,14,text=self.settings.title,anchor='w',fill='#ffffff',font=title)
+        status=self.status
+        if self.recorded_history is not None:
+            saved=self.recorded_history
+            status=f'RECORDED {saved.timestamp(saved.rows[-1])} | {saved.path.name} | waiting for live data'
+        age=''
+        if self.last_frame is not None:
+            elapsed=time.monotonic()-self.last_frame
+            age=f'  |  last frame {elapsed:.1f}s ago'
+            if len(self.frame_times)>1:
+                span=self.frame_times[-1]-self.frame_times[0]
+                hz=(len(self.frame_times)-1)/span if span>0 else 0.0
+                age+=f'  |  {hz:.2f} Hz'
+            else:
+                age+='  |  -- Hz'
+            if elapsed>4:status='NO FRESH DATA - showing last received values'
+        self.text(10,39,status+age,w-20,('Consolas',-max(8,size-1)))
+        self.text(10,61,'Newest at left; older at right.  |  '+(self.recorded_history.warning if self.recorded_history and self.recorded_history.warning else (self.mqtt.status() if self.mqtt else self.mqtt_error)),w-20,('Consolas',-max(8,size-2)))
 
     def text(self,x,y,text,width,font,color=GREEN):
         if font not in self.fonts:self.fonts[font]=tkfont.Font(font=font)
@@ -587,6 +602,7 @@ class VanDisplay:
 
     def poll(self):
         if self.closing:return
+        if self.active_page=='Log' and time.monotonic()-self.log_refresh>=2:self.refresh_log_page()
         while True:
             try:kind,value=self.messages.get_nowait()
             except queue.Empty:break
@@ -659,14 +675,12 @@ class VanDisplay:
             messagebox.showerror('Open log folder',str(exc),parent=self.root)
 
     def clear_faults(self):
-        if self.settings.vehicle.get('model')!='G2500 Vandura':
-            self.show_text_page('Clear Faults','Clear Faults','This read-only connection cannot clear ECM codes electronically. Use the factory procedure for your installed ECM; the G2500 fuse instructions do not apply automatically.')
-            return
         # No verified electronic erase operation on this van's 160-baud path.
         # Keep the actual ECM-reported bits visible; never clear them locally.
         self.show_text_page('Clear Faults','Clear Faults - manual ECM reset required',
             'This FT232R / 160-baud connection has no supported electronic '
             'clear-code command. This button does not erase ECM memory.\n\n'
+            '1992 GMC G2500 Vandura 5.7L TBI - manual reset procedure:\n'
             '1. Stop the engine and turn the ignition OFF.\n'
             '2. Remove the 10 A ECM B fuse (constant battery / memory power) '
             'for at least 30 seconds. The 10 A ECM I fuse is ignition power; '
@@ -730,7 +744,7 @@ class VanDisplay:
         self.menu_button.configure(text='☰')
         for widget in (self.sidebar_title,self.sidebar_subtitle):
             widget.configure(text='' if collapsed else ('ALDLai' if widget is self.sidebar_title else 'Vehicle diagnostics'))
-        self.sidebar_version.configure(text='' if collapsed else __version__+'\nFT232R · D2XX')
+        self.sidebar_version.configure(text='' if collapsed or self.active_page=='Focused' else __version__+'\nFT232R · D2XX')
         for name,button in self.nav_buttons.items():
             self.nav_rows[name].pack_configure(padx=4 if collapsed else 8)
             button.configure(text=self.nav_icons[name] if collapsed else name,
@@ -757,6 +771,7 @@ class VanDisplay:
 
     def show_page(self,name):
         self.hide_nav_hint()
+        self.active_page=name
         for page in self.pages.values():page.pack_forget()
         self.pages[name].pack(fill='both',expand=True)
         for label,button in self.nav_buttons.items():
@@ -764,8 +779,74 @@ class VanDisplay:
             self.nav_indicators[label].configure(bg='#60cdff' if label==name else '#202020')
         self.config_actions.pack_forget()
         if name=='Config':self.config_actions.pack(fill='x',padx=14,pady=18)
+        self.footer.pack_forget()
+        if name!='Focused':self.footer.pack(side='bottom',fill='x',before=self.view_host)
+        self.sidebar_version.configure(text='' if name=='Focused' or self.sidebar_collapsed else __version__+'\nFT232R · D2XX')
+        self.root.after_idle(self.paint)
 
     def show_dashboard(self):self.show_page('Dashboard')
+
+    def show_focused(self):self.show_page('Focused')
+
+    def show_log(self):
+        from g2500_aldl.touch_ui import pixels
+        if 'Log' not in self.pages:
+            frame=tk.Frame(self.view_host,bg='#202020',padx=24,pady=24)
+            tk.Label(frame,text='Log',bg='#202020',fg='#ffffff',font=('Segoe UI',-pixels(self.root,26),'bold'),anchor='w').pack(fill='x',pady=(0,20))
+            tk.Label(frame,text='Most recent log',bg='#202020',fg='#ffffff',font=('Segoe UI',12,'bold'),anchor='w').pack(fill='x',pady=(0,12))
+            entry_frame=tk.Frame(frame,bg='#202020',height=self.touch_target)
+            entry_frame.pack(fill='x');entry_frame.pack_propagate(False)
+            self.log_path_entry=tk.Entry(entry_frame,state='readonly',
+                readonlybackground='#2b2b2b',fg='#ffffff',font=('Segoe UI',12),relief='solid',borderwidth=1)
+            self.log_path_entry.pack(fill='both',expand=True)
+            self.log_path_entry.bind('<ButtonRelease-1>',lambda event:self.log_path_entry.selection_range(0,'end'))
+            self.log_info=tk.Label(frame,text='',bg='#202020',fg='#cccccc',font=('Segoe UI',12),anchor='w',justify='left',wraplength=750)
+            self.log_info.pack(fill='x',pady=16)
+            self.log_buttons=[]
+            for label,action in [('Open most recent log',self.open_latest_log),('Open Explorer location',self.open_latest_log_folder),('Copy file path',self.copy_latest_log_path)]:
+                area=tk.Frame(frame,bg='#202020',height=self.touch_target)
+                area.pack(fill='x',pady=6);area.pack_propagate(False)
+                button=tk.Button(area,text=label,command=action,bg='#3b3b3b',fg='#ffffff',
+                    activebackground='#484848',activeforeground='#ffffff',relief='flat',anchor='w',
+                    padx=18,font=('Segoe UI',12),takefocus=True)
+                button.pack(fill='both',expand=True);self.log_buttons.append(button)
+            self.pages['Log']=frame
+        self.refresh_log_page();self.show_page('Log')
+
+    def refresh_log_page(self):
+        from g2500_aldl.logging_io import most_recent_log
+        self.log_refresh=time.monotonic()
+        try:
+            latest=most_recent_log(self.logger.directory)
+            self.log_path=latest.absolute() if latest else None
+            status='Tap the path to select it, or use Copy file path. Updated automatically.' if self.log_path else 'No timestamped WinALDL log files found.'
+        except OSError as exc:self.log_path=None;status='Unable to read the log folder: '+str(exc)
+        value=str(self.log_path) if self.log_path else ''
+        if self.log_path_entry.get()!=value:
+            self.log_path_entry.configure(state='normal');self.log_path_entry.delete(0,'end')
+            self.log_path_entry.insert(0,value);self.log_path_entry.configure(state='readonly')
+        self.log_info.configure(text=status)
+        for button in self.log_buttons:button.configure(state='normal' if self.log_path else 'disabled')
+
+    def open_latest_log(self):
+        import os
+        self.refresh_log_page()
+        if self.log_path:
+            try:os.startfile(str(self.log_path))
+            except OSError as exc:messagebox.showerror('Open log',str(exc),parent=self.root)
+
+    def open_latest_log_folder(self):
+        import os
+        self.refresh_log_page()
+        if self.log_path:
+            try:os.startfile(str(self.log_path.parent))
+            except OSError as exc:messagebox.showerror('Open Explorer location',str(exc),parent=self.root)
+
+    def copy_latest_log_path(self):
+        self.refresh_log_page()
+        if self.log_path:
+            self.root.clipboard_clear();self.root.clipboard_append(str(self.log_path))
+            self.log_info.configure(text='File path copied.')
 
     def show_text_page(self,name,title,text,monospace=False):
         from g2500_aldl.touch_ui import pixels,touch_text
@@ -791,6 +872,7 @@ def main():
     try:
         import ctypes
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('kj4dxk.ALDLai')
     except (AttributeError,OSError):
         pass
     root=tk.Tk()

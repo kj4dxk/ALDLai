@@ -43,6 +43,7 @@ def smoke_test(output):
                 report['build']=json.loads((resources/'build-info.json').read_text(encoding='utf-8'))
                 assert (resources/'python311.dll').is_file()
             for name in ('research/A179.DS','research/A058.DS',
+                         'assets/ALDLai.ico','assets/ALDLai.png',
                          'g2500_aldl/legacy_profiles.json','g2500_aldl/applicability.json',
                          'LICENSING.md','LICENSE-ORIGINAL-CC-BY-SA-3.0.txt'):
                 assert (resources/name).is_file(), name
@@ -50,6 +51,7 @@ def smoke_test(output):
             callback_errors=[]
             root.report_callback_exception=lambda kind,error,trace:callback_errors.append(str(error) or kind.__name__)
             ui=VanDisplay(root,settings=settings,offline=True,log_directory=folder/'WinALDL')
+            assert ui.icon_error is None
             raw=bytearray(23);raw[1:3]=bytes([22,229]);raw[4]=100;raw[7]=30
             raw[9]=128;raw[15]=135;raw[18]=128
             snapshot=decode_frame(raw,settings.decoder)
@@ -82,6 +84,16 @@ def smoke_test(output):
                 assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==ui.sidebar_collapsed_width
                 assert ui.config_view.winfo_manager()=='pack'
                 ui.menu_button.invoke()
+                ui.show_focused();root.update_idletasks();ui.paint()
+                assert not ui.footer.winfo_manager()
+                rendered=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
+                assert 'FAULT CODES' not in rendered and ui.settings.title not in rendered
+                ui.clear_faults()
+                assert ui.pages['Clear Faults'].winfo_manager()=='pack'
+                ui.show_log()
+                assert ui.log_path is not None and ui.log_path_entry.get()
+                report['focused_view']=True
+                report['log_page']=True;report['app_icon']=True
                 ui.show_dashboard()
             root.after(1200,navigation)
             def finish():

@@ -14,6 +14,9 @@ from g2500_aldl.transport import UARTFrameDecoder
 from van_display import VanDisplay,display_values,flag_relevance
 
 class AllProfilesTests(unittest.TestCase):
+    def tearDown(self):
+        import gc
+        gc.collect()
     def test_original_x86_sensor_outputs_all_families(self):
         vectors=json.loads((Path(__file__).parent/'fixtures/all-profiles-oracle.json').read_text())
         for v in vectors:
@@ -119,6 +122,19 @@ class AllProfilesTests(unittest.TestCase):
                     s=decode_frame(bytes(range(settings.decoder.frame_length)),settings.decoder)
                     ui.history.appendleft(('00:00:00',display_values(s),display_values(s,True),flag_relevance(s),50))
                     ui.paint()
+                    previous_logger=ui.logger;previous_worker=ui.worker
+                    ui.show_focused();root.update_idletasks();ui.paint()
+                    shown=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
+                    self.assertNotIn('FAULT CODES',shown);self.assertNotIn('DTC',shown)
+                    self.assertNotIn(ui.settings.title,shown)
+                    self.assertIn('RPM',shown);self.assertIn('00:00:00',shown)
+                    self.assertFalse(ui.footer.winfo_manager())
+                    self.assertIs(ui.logger,previous_logger);self.assertIs(ui.worker,previous_worker)
+                    for item in ui.canvas.find_all():
+                        if ui.canvas.type(item)=='text':self.assertLessEqual(ui.canvas.bbox(item)[3],ui.canvas.winfo_height())
+                    ui.show_dashboard();root.update_idletasks();ui.paint()
+                    self.assertEqual(ui.footer.winfo_manager(),'pack')
+                    self.assertIn('FAULT CODES',[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text'])
                 previous=ui.logger
                 a=next(a for a in APPLICATIONS if 'G2500 Vandura' in a.description)
                 save_selection(a,path)
@@ -135,6 +151,15 @@ class AllProfilesTests(unittest.TestCase):
                 self.assertFalse(ui.dashboard.winfo_manager())
                 self.assertEqual(ui.config_view.winfo_manager(),'pack')
                 ui.open_specification();self.assertFalse(ui.config_view.winfo_manager())
+                ui.clear_faults()
+                def text_widgets(widget):
+                    for child in widget.winfo_children():
+                        if child.winfo_class()=='Text':yield child
+                        yield from text_widgets(child)
+                instructions=next(text_widgets(ui.pages['Clear Faults'])).get('1.0','end')
+                for phrase in ('ECM B','ECM I','30 seconds','stored codes remaining','learned fuel corrections'):
+                    self.assertIn(phrase,instructions)
+                self.assertEqual(list(ui.nav_buttons)[:3],['Config','Dashboard','Focused'])
                 ui.show_dashboard();self.assertEqual(ui.dashboard.winfo_manager(),'pack')
                 with patch('g2500_aldl.configuration.default_config_path',return_value=path):ui.apply_vehicle(a)
                 deadline=time.monotonic()+5

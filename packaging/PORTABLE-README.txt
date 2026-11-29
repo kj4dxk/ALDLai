@@ -28,6 +28,11 @@ serial in config.toml. Existing transport and MQTT settings are preserved.
 Changing ECU closes the previous log and USB handle, then reconnects using the
 new selection. Dashboard, Config, Specification, and Clear Faults switch the
 right-pane content; logging continues while browsing configuration and help.
+Focused follows Dashboard and shows only its data table and history, with the
+vehicle header, fault block, logging footer, and MQTT status hidden. Log opens
+the newest recording in its default app or Explorer, and offers a copyable path.
+Clear Faults includes the complete G2500 manual reset reference. The executable
+and window use the amber engine icon with large GM lettering.
 
 MQTT is optional and disabled in fresh configurations. To enable it, add your
 own [mqtt] section to config.toml. No account credentials are embedded.

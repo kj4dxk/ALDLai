@@ -6,6 +6,9 @@ from g2500_aldl.selection import build_chooser
 from g2500_aldl.touch_ui import pixels
 
 class TouchChooserTests(unittest.TestCase):
+    def tearDown(self):
+        import gc
+        gc.collect()
     def test_direct_choices_filter_and_swipe_without_selection(self):
         root=tk.Tk();root.geometry('1200x950')
         try:

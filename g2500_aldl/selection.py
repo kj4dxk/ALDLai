@@ -60,7 +60,7 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     controls.columnconfigure(0,weight=0,minsize=pixels(window,112))
     controls.columnconfigure(1,weight=0,minsize=pixels(window,112))
     controls.columnconfigure(2,weight=1)
-    year=tk.StringVar(value=current.get('year','1992'));engine=tk.StringVar(value=current.get('engine','5.7L'))
+    year=current.get('year','1992');engine=current.get('engine','5.7L')
     def choices(column,title):
         view=ttk.Treeview(controls,columns=('value',),show='headings',selectmode='browse',height=5)
         view.heading('value',text=title);view.column('value',width=pixels(window,110),minwidth=80,anchor='center',stretch=True)
@@ -69,7 +69,7 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
         return view
     year_list=choices(0,'Year');engine_list=choices(1,'Engine')
     for value in sorted({a.year for a in APPLICATIONS}):year_list.insert('','end',iid=value,values=(value,))
-    year_list.selection_set(year.get());year_list.see(year.get())
+    year_list.selection_set(year);year_list.see(year)
     table_frame=ttk.Frame(controls);table_frame.grid(row=0,column=2,sticky='nsew')
     table=ttk.Treeview(table_frame,columns=('application',),show='headings',selectmode='browse',height=5)
     table.heading('application',text='Application / ECU')
@@ -110,13 +110,14 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
         notes.insert('1.0',('Selected application: '+selected.description+'\nECM / WinALDL family: '+selected.ecu+'\n\n'+application_notes(selected)+'\n\n' if selected else '')+introduction)
         notes.configure(state='disabled');notes.yview_moveto(0)
     def refresh(*_):
-        engines=sorted({a.engine for a in APPLICATIONS if a.year==year.get()})
-        if engine.get() not in engines:engine.set(engines[0])
+        nonlocal engine
+        engines=sorted({a.engine for a in APPLICATIONS if a.year==year})
+        if engine not in engines:engine=engines[0]
         if tuple(engine_list.get_children())!=tuple(engines):
             engine_list.delete(*engine_list.get_children())
             for value in engines:engine_list.insert('','end',iid=value,values=(value,))
-        engine_list.selection_set(engine.get());engine_list.see(engine.get())
-        visible[:]=[a for a in APPLICATIONS if a.year==year.get() and a.engine==engine.get()]
+        engine_list.selection_set(engine);engine_list.see(engine)
+        visible[:]=[a for a in APPLICATIONS if a.year==year and a.engine==engine]
         table.delete(*table.get_children())
         for i,a in enumerate(visible):table.insert('', 'end',iid=str(i))
         label_choices()
@@ -136,11 +137,14 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
     else:buttons=actions_parent
     ttk.Button(buttons,text='Save and connect',command=save).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
     ttk.Button(buttons,text='Cancel',command=on_cancel or frame.destroy).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
-    def selected(view,var):
-        if view.selection() and view.selection()[0]!=var.get():
-            var.set(view.selection()[0]);refresh()
-    year_list.bind('<<TreeviewSelect>>',lambda event:selected(year_list,year))
-    engine_list.bind('<<TreeviewSelect>>',lambda event:selected(engine_list,engine))
+    def selected(view,kind):
+        nonlocal year,engine
+        if not view.selection():return
+        value=view.selection()[0]
+        if kind=='year' and value!=year:year=value;refresh()
+        elif kind=='engine' and value!=engine:engine=value;refresh()
+    year_list.bind('<<TreeviewSelect>>',lambda event:selected(year_list,'year'))
+    engine_list.bind('<<TreeviewSelect>>',lambda event:selected(engine_list,'engine'))
     table.bind('<<TreeviewSelect>>',show_notes)
     table.bind('<Configure>',label_choices)
     refresh()

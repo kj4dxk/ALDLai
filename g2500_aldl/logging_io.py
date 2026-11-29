@@ -26,6 +26,13 @@ def documents_directory():
             return Path(buffer.value)
     return Path.home()/'Documents'
 
+def most_recent_log(directory):
+    """Newest WinALDL timestamp-named file, including the current open log."""
+    import re
+    return max((p for p in Path(directory).glob('*_LOG.txt')
+                if re.fullmatch(r'\d{8}_\d{6}_LOG\.txt',p.name) and p.is_file()),
+               key=lambda p:p.name,default=None)
+
 def format_log_row(snapshot,elapsed):
     values=[f'{elapsed:.1f}',*(str(value) for value in snapshot.raw_fields.values())]
     sensors=_sensor_columns(snapshot,'us')

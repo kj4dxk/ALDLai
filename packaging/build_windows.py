@@ -57,9 +57,11 @@ version_file.write_text(f'''VSVersionInfo(
 command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile',
          '--distpath',str(output),
          '--windowed','--name','ALDLai','--noupx','--specpath',str(ROOT/'build'),
+         '--icon',str(ROOT/'assets'/'ALDLai.ico'),
          '--version-file',str(version_file), '--hidden-import','paho.mqtt.client',
          '--copy-metadata','paho-mqtt']
 for source,target in [
+    (ROOT/'assets'/'ALDLai.ico','assets'),(ROOT/'assets'/'ALDLai.png','assets'),
     (ROOT/'g2500_aldl'/'version.txt','g2500_aldl'),
     (ROOT/'g2500_aldl'/'legacy_profiles.json','g2500_aldl'),
     (ROOT/'g2500_aldl'/'applicability.json','g2500_aldl'),
