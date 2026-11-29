@@ -17,6 +17,8 @@ from g2500_aldl.mqtt import MQTTConfig, MQTTPublisher
 SERIAL = 'FTVMY5QN'
 BACKGROUND = '#050909'
 GREEN = '#39ff14'
+O2_LEAN = '#0080ff'
+O2_RICH = '#ff5500'
 GRID = '#004080'  # 50% intensity of neon blue #0080ff.
 SENSORS = (
     ('PROMID', 'Combined PROM / calibration ID', 'prom_id', 'int'),
@@ -169,6 +171,7 @@ class VanDisplay:
         self.last_frame = None
         self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
         self.frame_count = 0
+        self.latest_o2_voltage = None
         self.closing = False
         self.logger=WinALDLLogger()
         self.mqtt=None
@@ -293,7 +296,12 @@ class VanDisplay:
                                       fill=GREEN if value else '#000000',
                                       outline=GREEN if value else '#ff3030',width=2)
                     else:
-                        self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,bold if j==0 else font)
+                        color=GREEN
+                        if j==0 and row[1]=='O2' and self.latest_o2_voltage is not None:
+                            if self.latest_o2_voltage < 0.45: color=O2_LEAN
+                            elif self.latest_o2_voltage > 0.45: color=O2_RICH
+                        self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
+                                  bold if j==0 else font,color=color)
                 value_row+=1
             yy += row_height*(dtc_units if row[0]=='dtc' else 1)
             horizontal.append(yy)
@@ -330,6 +338,7 @@ class VanDisplay:
             if kind=='status':self.status=value
             elif kind=='frame':
                 timestamp,snapshot,received=value
+                self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True)))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
