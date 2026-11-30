@@ -23,6 +23,7 @@ from g2500_aldl.storage import application_directory
 from g2500_aldl.fuel_trim import correction_text
 from g2500_aldl.idle_tracking import target_rpm_color
 from g2500_aldl.temperature_color import temperature_color
+from g2500_aldl.dashboard_colors import trim_color,voltage_color,knock_count,knock_color,dim_color,fault_color
 
 # Vehicle and cable selection come from config.toml beside the EXE.
 BACKGROUND = '#050909'
@@ -395,6 +396,7 @@ class VanDisplay:
         self.messages = queue.Queue()
         self.status = 'Starting '+self.settings.connection_label+' connection...'
         self.recorded_history = None
+        self.knock_previous = None
         self.last_frame = None
         self.drp_average = ReferencePulseAverage()
         self.frame_times = deque(maxlen=6)  # Six arrivals give five intervals.
@@ -582,7 +584,7 @@ class VanDisplay:
                 # One merged cell replaces full name, nominal and all timestamps.
                 # Canvas wrapping preserves the complete descriptions; no ellipsis.
                 c.create_text(acronym_width+5,yy+4,text=dtc,anchor='nw',
-                              width=w-acronym_width-12,fill=GREEN,font=name_font)
+                              width=w-acronym_width-12,fill=fault_color(dtc),font=name_font)
             else:
                 value_row=row[3]
                 if value_row%2==0:c.create_rectangle(0,yy,w,yy+row_height,fill='#07100c',outline='')
@@ -648,6 +650,13 @@ class VanDisplay:
                             color=temperature_color(float(self.history[j][1][value_row]),references[names[value_row]])
                         elif row[0]=='data' and names[value_row]=='Idle RPM':
                             color=self.history[j][5] if len(self.history[j])>5 else IRRELEVANT
+                        elif row[0]=='data' and names[value_row] in ('INT','BLM'):
+                            color=trim_color(self.history[j][1][value_row])
+                        elif row[0]=='data' and names[value_row] in ('Battery Voltage','BAT','BAT (Not in 10k mode)'):
+                            color=voltage_color(self.history[j][1][value_row],references[names[value_row]])
+                        elif row[0]=='data' and names[value_row] in ('Knock counter','KNOCK_CNT'):
+                            color=self.history[j][6] if len(self.history[j])>6 else GREEN
+                        if self.data_status_color()!=GREEN:color=dim_color(color)
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
                                   bold if j==0 else font,color=color)
                 value_row+=1
@@ -746,6 +755,7 @@ class VanDisplay:
                 self.link_connected=bool(value)
                 # Previous-session frames cannot establish this connection's state.
                 self.last_frame=None
+                self.knock_previous=None
                 self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             elif kind=='recorded':
                 self.restore_recorded(value)
@@ -758,10 +768,14 @@ class VanDisplay:
                     self.recorded_history=None
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.latest_snapshot=snapshot
+                if self.last_frame is None or received-self.last_frame>4:self.knock_previous=None
+                count=knock_count(snapshot)
+                knock_sample_color=knock_color(count,self.knock_previous)
+                self.knock_previous=count
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
                                          flag_relevance(snapshot),
                                          self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4)),
-                                         target_rpm_color(snapshot)))
+                                         target_rpm_color(snapshot),knock_sample_color))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()
@@ -778,13 +792,16 @@ class VanDisplay:
         self.recorded_history=saved
         self.history.clear()
         average=ReferencePulseAverage()
+        previous=None
         for row in saved.rows:
             snapshot=row.snapshot
+            count=knock_count(snapshot)
             self.history.appendleft((saved.timestamp(row).split(' ')[1],
                                      display_values(snapshot),display_values(snapshot,latest=True),
                                      flag_relevance(snapshot),
                                      average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4)),
-                                     target_rpm_color(snapshot)))
+                                     target_rpm_color(snapshot),knock_color(count,previous)))
+            previous=count
         self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
         self.latest_snapshot=saved.rows[-1].snapshot
 
