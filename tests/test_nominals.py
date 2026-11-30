@@ -3,6 +3,7 @@ from pathlib import Path
 from dataclasses import replace
 from types import SimpleNamespace
 import tkinter as tk
+from unittest.mock import patch
 from g2500_aldl.decoder import DecoderConfig,decode_frame
 from g2500_aldl.nominals import sensor_references,flag_reference,is_reference_pulse
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration
@@ -48,7 +49,18 @@ class NominalTests(unittest.TestCase):
                     ui.history.clear()
                     ui.history.appendleft(('12:00:00',display_values(sample),display_values(sample,latest=True),flag_relevance(sample),100))
                     for page in ('Dashboard','Focused'):
-                        ui.show_page(page);root.update_idletasks();ui.paint()
+                        ui.show_page(page);root.update_idletasks()
+                        with patch.object(ui,'draw_binary',wraps=ui.draw_binary) as binary:
+                            ui.paint()
+                        # Every ordinary status nominal follows the latest
+                        # state and relevance, including fixed A/C/TCC refs.
+                        calls={}
+                        for call in binary.call_args_list:
+                            args=call.args
+                            calls.setdefault(args[1],[]).append(args)
+                        for group in calls.values():
+                            if len(group)==2:
+                                self.assertEqual(group[0][2:],group[1][2:],(family,page,group))
                         labels=[ui.canvas.itemcget(item,'text') for item in ui.canvas.find_all() if ui.canvas.type(item)=='text']
                         self.assertIn('NOMINAL',labels,(family,page))
                         self.assertIn('0.450 V',labels,(family,page))

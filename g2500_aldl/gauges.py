@@ -1,6 +1,7 @@
 """Display-only dials fed by the existing decoded snapshot, never a USB reader."""
 import math
 from .fuel_trim import correction_percent
+from .temperature_color import temperature_color
 
 # Display scales, not diagnostic limits. Both decoder paths use these same dials.
 GAUGES=(
@@ -32,7 +33,7 @@ def readings(snapshot):
         values[acronym]=correction_percent(value) if acronym in ('INT','BLM') else value
     return values
 
-def draw(canvas,snapshot,status,status_color='#aaaaaa'):
+def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference=''):
     """Fit all ten gauges to the available area; numeric insets retain overflow."""
     canvas.delete('all')
     w,h=canvas.winfo_width(),canvas.winfo_height()
@@ -47,6 +48,7 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa'):
         x=gap+(index%columns)*(cw+gap);y=top+gap+(index//columns)*(ch+gap)
         value=values[acronym]
         color=('#0080ff' if value<.45 else '#ff9900') if acronym=='O2' and value is not None else '#39ff14'
+        if acronym=='CT':color=temperature_color(value,temperature_reference)
         canvas.create_rectangle(x,y,x+cw,y+ch,fill='#101715',outline='#004080')
         font=max(9,min(17,int(ch*.095)))
         canvas.create_text(x+cw/2,y+font,text=f'{acronym} · {name}',width=cw-12,fill='#ffffff',font=('Segoe UI',-font))

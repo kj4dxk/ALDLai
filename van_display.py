@@ -22,6 +22,7 @@ from g2500_aldl.uptime import uptime_text
 from g2500_aldl.storage import application_directory
 from g2500_aldl.fuel_trim import correction_text
 from g2500_aldl.idle_tracking import target_rpm_color
+from g2500_aldl.temperature_color import temperature_color
 
 # Vehicle and cable selection come from config.toml beside the EXE.
 BACKGROUND = '#050909'
@@ -93,7 +94,7 @@ FLAG_ROWS = (
     ('MW2',7,'MW2 b7','Idle'),
     ('MWAF1',0,'MWAF1 b0','Cranked in clear-flood mode'),
     ('MWAF1',1,'MWAF1 b1','Learn storage enabled'),
-    ('MWAF1',2,'MWAF1 b2','Low battery'),
+    ('MWAF1',2,'MWAF1 b2','Low battery (trip voltage unverified)'),
     ('MWAF1',3,'MWAF1 b3','Cold Park-to-Drive air/fuel decay complete'),
     ('MWAF1',4,'MWAF1 b4','Asynchronous fuel delivery'),
     ('MWAF1',5,'MWAF1 b5','Closed loop for open-loop-idle condition'),
@@ -521,7 +522,9 @@ class VanDisplay:
         if getattr(self,'active_page','Dashboard')=='Gauges':
             from g2500_aldl.gauges import draw
             status=self.live_status_text()
-            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color())
+            from g2500_aldl.nominals import sensor_references
+            reference=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot).get('Coolant Temp','')
+            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=reference)
             return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()
@@ -592,7 +595,7 @@ class VanDisplay:
                 elif row[0]=='derived':nominal='' if self.settings.decoder.profile=='1227747' else '46.7-100 %'
                 elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
-                mirror_nominal=not unused and row[0]=='flag' and nominal=='' and bool(self.history)
+                mirror_nominal=not unused and row[0]=='flag' and bool(self.history)
                 if mirror_nominal:nominal='1' if self.history[0][2][value_row] else '0'
                 if not unused and row[0]=='flag' and row[4:6]==('MWAF1',6) and 'rich' in row[2].lower():
                     # The nominal oxygen-feedback state switches lean/rich.
@@ -641,6 +644,8 @@ class VanDisplay:
                             voltage=float(self.history[j][1][value_row])
                             if voltage < 0.45: color=O2_LEAN
                             elif voltage > 0.45: color=O2_RICH
+                        elif row[0]=='data' and names[value_row]=='Coolant Temp':
+                            color=temperature_color(float(self.history[j][1][value_row]),references[names[value_row]])
                         elif row[0]=='data' and names[value_row]=='Idle RPM':
                             color=self.history[j][5] if len(self.history[j])>5 else IRRELEVANT
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
