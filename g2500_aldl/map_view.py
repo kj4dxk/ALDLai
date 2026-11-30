@@ -3,7 +3,8 @@ import time
 import tkinter as tk
 from .maps import RPM_BINS,MAP_BINS,METRICS
 from .fuel_trim import correction_percent
-from .map_colors import PALETTE,SCALES,cell_colors,contrast_text,displayed_range,smooth_color
+from .map_colors import SCALES,cell_colors,displayed_range
+from .map_legend import draw_legend
 
 
 class MapView(tk.Frame):
@@ -21,7 +22,7 @@ class MapView(tk.Frame):
             button.pack(side='left',padx=3,pady=5);self.buttons[metric]=button
         self.info=tk.Label(self,bg='#050909',fg='#ffffff',anchor='w',justify='left',wraplength=700,font=('Segoe UI',11))
         self.info.pack(fill='x',padx=8,pady=6)
-        self.legend=tk.Canvas(self,height=58,bg='#050909',highlightthickness=0)
+        self.legend=tk.Canvas(self,height=64,bg='#050909',highlightthickness=0)
         self.legend.pack(fill='x',padx=8)
         area=tk.Frame(self,bg='#050909');area.pack(fill='both',expand=True)
         self.area=area;self.iac_view=None;self.tps_view=None
@@ -74,15 +75,7 @@ class MapView(tk.Frame):
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
         unit=SCALES[self.metric][2]
-        legend=self.legend;legend.delete('all');width=max(1,legend.winfo_width());strips=min(512,width)
-        for i in range(strips):
-            color=smooth_color(i/max(1,strips-1) if low!=high else .5)
-            legend.create_rectangle(i*width/strips,0,(i+1)*width/strips,26,fill=color,outline='')
-        for i in range(7):
-            t=i/6;value=low+(high-low)*t;color=smooth_color(t if low!=high else .5)
-            legend.create_text(t*max(1,width-52)+26,13,text=f'{value:.1f}',fill=contrast_text(color),font=('Consolas',10))
-        caption=f'Auto scale: {low:.3g} to {high:.3g} {unit}' if values else 'Auto scale: waiting for samples'
-        legend.create_text(0,43,anchor='w',text=caption,fill='#ffffff',font=('Segoe UI',10))
+        draw_legend(self.legend,low,high,unit if values else 'Waiting for samples')
         c=self.canvas;c.delete('all');cw=max(76,(c.winfo_width()-90)/11);rh=48;left=90;now=time.monotonic()
         c.create_text(8,24,text='RPM / kPa',fill='#ffffff',anchor='w',font=('Segoe UI',10))
         for col in range(len(MAP_BINS)-1):
