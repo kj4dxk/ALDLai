@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from .legacy import PROFILES
 
 REFERENCE=json.loads(Path(__file__).with_name('applicability.json').read_text())
+PARISIENNE_APPLICATION='Pontiac Parisienne Chevrolet 305 V8, four-barrel carburetor'
 
 @dataclass(frozen=True)
 class Application:
@@ -24,6 +25,8 @@ def applications():
     # Existing, separately researched published definitions remain available.
     result += [Application('1992','5.7L','GMC G2500 Vandura TBI / 700R4 - A179','a179','16146299 / 16144288'),
                Application('1991','5.7L','GMC C1500 2WD TBI / 700R4 - A058','a058','1227747 (provisional)')]
+    original=next(a for a in result if a.year=='1985' and '(LG4)' in a.description)
+    result.append(Application('1985','5.0L',PARISIENNE_APPLICATION,original.standard,original.ecu))
     result += [Application(year,'N/A',
                 'Holden Commodore VN / VP - confirm installed ECM' if p['index']==4 else 'Manual ECM selection - '+p['name'],
                 f"legacy_{p['index']}",p['name']) for year in ('Manual','Not listed') for p in PROFILES]
@@ -55,6 +58,7 @@ ENGINE_NAMES={
 def application_codes(application):
     """Read engine codes only; quoted F/B body designations are not VIN codes."""
     if application.standard in ('a179','a058'):return 'K','L05'
+    if application.description==PARISIENNE_APPLICATION:return 'H','LG4'
     description=application.description
     rpo=re.search(r'\b(?:L[A-Z0-9]{2})\b',description)
     vin=re.search(r'VIN\s*[:=]\s*([A-Z0-9])\b|\(([A-Z0-9])\)|\x27([A-Z0-9])\x27(?!\s*body)',description,re.I)
@@ -83,6 +87,8 @@ def application_engine_description(application):
 
 def application_label(application):
     """Clarify VIN engine codes without changing persisted catalog identities."""
+    if application.description==PARISIENNE_APPLICATION:
+        return PARISIENNE_APPLICATION+' (LG4) (VIN: H) - A007'
     text=re.sub(r'\(([A-Z0-9])\)',r'(VIN: \1)',application.description)
     text=re.sub(r'\(VIN\s*=\s*([A-Z0-9])\)',r'(VIN: \1)',text)
     text=re.sub(r'(?<!\()\bVIN\s*=\s*([A-Z0-9])\b',r'(VIN: \1)',text)

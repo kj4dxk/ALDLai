@@ -6,6 +6,18 @@ from g2500_aldl.vehicle_catalog import (
 
 
 class ApplicationDescriptionsTests(unittest.TestCase):
+    def test_parisienne_alias_reuses_existing_decoder(self):
+        from g2500_aldl.vehicle_catalog import PARISIENNE_APPLICATION
+        from g2500_aldl.wiring import connection_notice
+        from g2500_aldl.vin import narrow_by_vin
+        alias=next(a for a in APPLICATIONS if a.description==PARISIENNE_APPLICATION)
+        original=next(a for a in APPLICATIONS if a.year=='1985' and '(LG4)' in a.description)
+        self.assertEqual((alias.year,alias.engine,alias.standard,alias.ecu),
+                         (original.year,original.engine,original.standard,original.ecu))
+        self.assertEqual(application_codes(alias),('H','LG4'))
+        self.assertEqual(connection_notice(alias),connection_notice(original))
+        self.assertIn(alias,narrow_by_vin('1G2BT69H0FX000001').applications)
+
     def test_all_applications_have_descriptions_and_keep_saved_identity(self):
         for a in APPLICATIONS:
             with self.subTest(application=a.description):

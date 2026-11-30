@@ -1,5 +1,11 @@
 # Application engine descriptions
 
+The **1985 / 5.0L** chooser also includes **Pontiac Parisienne Chevrolet 305 V8,
+four-barrel carburetor**, a named alias of the existing LG4 / VIN H CLCC
+application. It uses the same decoder, wiring and logging behavior, and remains
+available when filtering by the corresponding VIN. It does not identify a new
+ECM part number or change the current vehicle selection.
+
 The Config chooser shows a full, wrapping explanation below the selected application. VIN refers to character 8, and RPO to the GM engine option code. Body/platform identifiers remain separate. Stored selection identities and decoder choices are unchanged.
 
 Descriptions use each application context, not a universal letter lookup. Unspecified VIN codes remain unspecified. Manual ECM families cover multiple engines and do not establish an installed engine identity.
