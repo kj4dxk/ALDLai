@@ -1,5 +1,10 @@
 # Release notes
 
+## 2026.11.29.2319
+
+- Hide the adapter-list scrollbar when every row fits. Show it automatically when hot-plug changes or resizing cause vertical overflow.
+- Verify short and long lists, resizing, and shrinking a scrolled list. 153 tests completed; five capture-dependent checks skipped.
+
 ## 2026.11.29.2318
 
 - Offer Connect beside the missing-adapter status when exactly one replacement physical adapter is clear. Prefer the current connection method for FT232R USB/COM aliases.

@@ -26,11 +26,18 @@ def build_connection(parent,saved):
     ports={};usb_devices={};updating=False;timer=None;port_error='';usb_error='';usb_identity_hidden=False
     status=ttk.Label(frame,text='Tap an adapter and connection. FTDI cables can appear twice: direct USB and Windows COM.',font=('Segoe UI',10),wraplength=850);status.pack(fill='x',pady=4)
     area=ttk.Frame(frame);area.pack(fill='both',expand=True)
+    area.columnconfigure(0,weight=1);area.rowconfigure(0,weight=1)
     tree=ttk.Treeview(area,columns=('port','description'),show='headings',height=3,selectmode='browse')
     tree.heading('port',text='Adapter / connection');tree.heading('description',text='Identity / availability')
     tree.column('port',width=pixels(frame,210),stretch=False);tree.column('description',width=300)
-    scroll=ttk.Scrollbar(area,command=tree.yview);scroll.pack(side='right',fill='y')
-    tree.configure(yscrollcommand=scroll.set);tree.pack(fill='both',expand=True)
+    tree.grid(row=0,column=0,sticky='nsew')
+    scroll=ttk.Scrollbar(area,command=tree.yview)
+    scroll.grid(row=0,column=1,sticky='ns');scroll.grid_remove()
+    def scroll_changed(first,last):
+        scroll.set(first,last)
+        if float(first)<=0 and float(last)>=1:scroll.grid_remove()
+        else:scroll.grid()
+    tree.configure(yscrollcommand=scroll_changed)
     touch_list(tree,pixels(frame,48),on_select=lambda:picked())
     def picked(event=None):
         nonlocal usb_serial,backend
@@ -93,7 +100,7 @@ def build_connection(parent,saved):
     def values():
         if backend=='com' and not selected.get('com_port'):raise ValueError('Tap an available COM port before saving')
         return dict(backend=backend,serial_number=usb_serial,**selected)
-    frame.values=values;frame.port_list=tree;frame.render_inventory=render
+    frame.values=values;frame.port_list=tree;frame.port_scrollbar=scroll;frame.render_inventory=render
     render(())
     threading.Thread(target=inventory,args=(stop,updates),daemon=True,name='Adapter inventory').start()
     poll()

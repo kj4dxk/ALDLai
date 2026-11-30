@@ -20,6 +20,27 @@ class FastStop:
 
 class ConnectionTests(unittest.TestCase):
     def tearDown(self):gc.collect()
+    def test_adapter_scrollbar_follows_overflow_hotplug_and_resize(self):
+        from g2500_aldl.connection_ui import build_connection
+        root=tk.Tk();root.geometry('800x220')
+        try:
+            with patch('g2500_aldl.connection_ui.inventory'):
+                panel=build_connection(root,dict(backend='ft232r_d2xx',serial_number='auto'))
+                panel.pack(fill='both',expand=True)
+                panel.render_inventory([Port('COM1'),Port('COM2')]);root.update()
+                self.assertFalse(panel.port_scrollbar.winfo_ismapped())
+                ports=[Port('COM'+str(i)) for i in range(1,21)]
+                panel.render_inventory(ports);root.update()
+                self.assertTrue(panel.port_scrollbar.winfo_ismapped())
+                root.geometry('800x1000');root.update()
+                self.assertFalse(panel.port_scrollbar.winfo_ismapped())
+                root.geometry('800x220');root.update()
+                self.assertTrue(panel.port_scrollbar.winfo_ismapped())
+                panel.port_list.yview_moveto(1);root.update()
+                panel.render_inventory([Port('COM1')]);root.update()
+                self.assertFalse(panel.port_scrollbar.winfo_ismapped())
+        finally:root.destroy()
+
     def test_inventory_recovers_after_error_and_keeps_only_newest_result(self):
         from g2500_aldl.connection_ui import inventory
         stop=FastStop();updates=queue.Queue(maxsize=1)
