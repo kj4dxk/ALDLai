@@ -56,7 +56,7 @@ class MapPanel(tk.Frame):
         low,high=displayed_range(values.values());total=sum(e['count'] for e in cells.values())
         self.scale.configure(text=f'{self.summary} · n={total}\nRecent 15 s; 3 s weight half-life. Untouched cells held.')
         draw_legend(self.legend,low,high,self.unit)
-        width=max(200,self.winfo_width()-16)
+        width=max(100,self.winfo_width()-16)
         self.heading.configure(wraplength=width);self.info.configure(wraplength=width)
         self.scale.configure(wraplength=width)
         row_labels=[f'{rows[row]}–{rows[row+1]}' for row in range(len(rows)-1)]
@@ -98,7 +98,11 @@ class PairedMapView(tk.Frame):
         super().__init__(parent,bg='#050909')
         self.panels=[]
         for metric in metrics:
-            panel=MapPanel(self,store,metric,rpm_warning);panel.pack(side='left',fill='both',expand=True,padx=3)
+            panel=MapPanel(self,store,metric,rpm_warning)
+            # Equal base widths keep both maps visible even in a narrow half-screen
+            # window; child text/canvas requests must not consume the other panel.
+            panel.pack_propagate(False)
+            panel.pack(side='left',fill='both',expand=True,padx=3)
             self.panels.append(panel)
 
     def refresh(self):

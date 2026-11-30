@@ -104,6 +104,7 @@ class IntakeMapTests(unittest.TestCase):
                 self.assertEqual([p.metric for p in view.intake_view.panels],list(INTAKE_AXES))
                 self.assertTrue(all(p.pack_info()['side']=='left' for p in view.intake_view.panels))
                 self.assertTrue(all(p.unit=='kPa' for p in view.intake_view.panels))
+                self.assertLessEqual(abs(view.intake_view.panels[0].winfo_width()-view.intake_view.panels[1].winfo_width()),1)
                 self.assertGreater(view.buttons['Intake'].grid_info()['row'],0)
                 self.assertTrue(view.buttons['Intake'].winfo_ismapped())
                 view.buttons['BLM'].invoke();root.update()
