@@ -13,9 +13,14 @@ def contrast_text(background):
     return '#000000' if (luminance+.05)/.05 >= 1.05/(luminance+.05) else '#ffffff'
 
 
-def cell_colors(metric,value,updating=False):
+def displayed_range(values):
+    finite=[v for v in values if v is not None and math.isfinite(v)]
+    return (min(finite),max(finite)) if finite else (0,0)
+
+
+def cell_colors(metric,value,updating=False,bounds=None):
     if value is None or not math.isfinite(value):return '#050909','#39ff14'
-    low,high,_=SCALES[metric]
-    index=max(0,min(len(PALETTE)-1,int((value-low)/(high-low)*len(PALETTE))))
+    low,high=bounds if bounds is not None else SCALES[metric][:2]
+    index=len(PALETTE)//2 if high==low else max(0,min(len(PALETTE)-1,int((value-low)/(high-low)*len(PALETTE))))
     background=PALETTE[index];foreground=contrast_text(background)
     return (foreground,background) if updating else (background,foreground)

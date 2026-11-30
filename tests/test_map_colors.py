@@ -3,6 +3,14 @@ from g2500_aldl.map_colors import PALETTE,SCALES,cell_colors,contrast_text
 
 
 class MapColorTests(unittest.TestCase):
+    def test_dynamic_scale_handles_narrow_negative_equal_and_empty_ranges(self):
+        from g2500_aldl.map_colors import displayed_range
+        bounds=displayed_range([None,-18,-12,-5,float('nan')])
+        self.assertEqual(bounds,(-18,-5))
+        self.assertEqual(cell_colors('BLM',-18,bounds=bounds)[0],PALETTE[0])
+        self.assertEqual(cell_colors('BLM',-5,bounds=bounds)[0],PALETTE[-1])
+        self.assertEqual(cell_colors('BLM',-12,bounds=(-12,-12))[0],PALETTE[3])
+        self.assertEqual(displayed_range([]),(0,0))
     def test_exact_lovelace_palette_and_fixed_scale(self):
         self.assertEqual(PALETTE,('#2c7bb6','#00bcd4','#4caf50','#ffeb3b','#ff9800','#f44336','#9c27b0'))
         for metric,(low,high,unit) in SCALES.items():

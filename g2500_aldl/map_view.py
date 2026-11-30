@@ -3,7 +3,7 @@ import time
 import tkinter as tk
 from .maps import RPM_BINS,MAP_BINS,METRICS
 from .fuel_trim import correction_percent
-from .map_colors import PALETTE,SCALES,cell_colors,contrast_text
+from .map_colors import PALETTE,SCALES,cell_colors,contrast_text,displayed_range
 
 
 class MapView(tk.Frame):
@@ -40,6 +40,9 @@ class MapView(tk.Frame):
     def refresh(self):
         key,cells,flashes=self.store.view(self.metric)
         trim=self.metric in ('INT','BLM')
+        values={cell:(entry['count'] if self.metric=='Samples' else entry['sum']/entry['count']) for cell,entry in cells.items()}
+        if trim:values={cell:correction_percent(value) for cell,value in values.items()}
+        low,high=displayed_range(values.values())
         explanation={
             'BLM':'BLM (Block Learn Multiplier) is the ECM\'s learned long-term fuel correction for an RPM/load region; negative percentages mean subtracting fuel and positive percentages mean adding fuel.',
             'INT':'INT (Integrator) is the ECM\'s short-term fuel correction in response to oxygen-sensor feedback during closed-loop operation; negative percentages mean subtracting fuel and positive percentages mean adding fuel.',
@@ -53,13 +56,15 @@ class MapView(tk.Frame):
             '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
-        low,high,unit=SCALES[self.metric]
+        unit=SCALES[self.metric][2]
         legend=self.legend;legend.delete('all');sw=max(1,legend.winfo_width()/len(PALETTE))
         for i,color in enumerate(PALETTE):
+            if low==high:color=PALETTE[len(PALETTE)//2]
             legend.create_rectangle(i*sw,0,(i+1)*sw,26,fill=color,outline='')
             value=low+(high-low)*i/len(PALETTE)
             legend.create_text((i+.5)*sw,13,text=f'{value:.1f}',fill=contrast_text(color),font=('Consolas',10))
-        legend.create_text(0,43,anchor='w',text=f'{low:g} to {high:g} {unit}; end colors include values beyond scale',fill='#ffffff',font=('Segoe UI',10))
+        caption=f'Auto scale: {low:.3g} to {high:.3g} {unit}' if values else 'Auto scale: waiting for samples'
+        legend.create_text(0,43,anchor='w',text=caption,fill='#ffffff',font=('Segoe UI',10))
         c=self.canvas;c.delete('all');cw=max(76,(c.winfo_width()-90)/11);rh=48;left=90;now=time.monotonic()
         c.create_text(8,24,text='RPM / kPa',fill='#ffffff',anchor='w',font=('Segoe UI',10))
         for col in range(len(MAP_BINS)-1):
@@ -69,11 +74,8 @@ class MapView(tk.Frame):
             c.create_text(5,y+rh/2,text=f'{RPM_BINS[row]}–{RPM_BINS[row+1]}',fill='#ffffff',anchor='w',font=('Segoe UI',10))
             for col in range(len(MAP_BINS)-1):
                 cell=f'{row},{col}';entry=cells.get(cell);inverted=now-flashes.get(cell,float('-inf'))<1.1
-                value=None
-                if entry:
-                    value=entry['count'] if self.metric=='Samples' else entry['sum']/entry['count']
-                    if trim:value=correction_percent(value)
-                bg,fg=cell_colors(self.metric,value,inverted)
+                value=values.get(cell)
+                bg,fg=cell_colors(self.metric,value,inverted,bounds=(low,high))
                 x=left+col*cw
                 c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
                 if entry:

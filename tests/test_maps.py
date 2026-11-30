@@ -16,6 +16,11 @@ def sample(**changes):
 
 
 class MapTests(unittest.TestCase):
+    def tearDown(self):
+        # Tk interpreters must be collected on their owning test thread.
+        import gc
+        gc.collect()
+
     def finish(self,store):
         store.request_close();self.assertTrue(store.done.wait(4))
 
@@ -75,10 +80,11 @@ class MapTests(unittest.TestCase):
                 self.assertIn('nominal 0 %',view.info.cget('text'))
                 colors=[view.canvas.itemcget(i,'fill') for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle']
                 from g2500_aldl.map_colors import cell_colors
-                self.assertEqual(colors.count(cell_colors('BLM',(110/128-1)*100,True)[0]),1)
+                value=(110/128-1)*100
+                self.assertEqual(colors.count(cell_colors('BLM',value,True,bounds=(value,value))[0]),1)
                 with patch('g2500_aldl.map_view.time.monotonic',return_value=time.monotonic()+3):view.refresh()
                 colors=[view.canvas.itemcget(i,'fill') for i in view.canvas.find_all() if view.canvas.type(i)=='rectangle']
-                self.assertEqual(colors.count(cell_colors('BLM',(110/128-1)*100)[0]),1)
+                self.assertEqual(colors.count(cell_colors('BLM',value,bounds=(value,value))[0]),1)
             finally:root.destroy();self.finish(store)
 
     def test_storage_uses_exe_parent_not_current_directory(self):
