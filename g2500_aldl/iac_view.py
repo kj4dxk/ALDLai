@@ -14,7 +14,7 @@ class MapPanel(tk.Frame):
         self.rpm_warning=rpm_warning
         idle=metric=='IAC_Idle'
         title='Idle IAC vs Coolant Temperature' if idle else 'Return-to-Idle IAC'
-        detail='Stationary ECM-indicated idle; columns distinguish transmission load.' if idle else 'Closed throttle for up to 30 seconds after release; columns are elapsed seconds.'
+        detail='Stationary idle: wait ≥5 s after entry/load change; require ≥3 s stable RPM (span ≤75) and TPS (span ≤0.03 V).' if idle else 'Throttle-release transient, 0–30 s. Each new release replaces older data in cells it visits.'
         self.unit='steps';self.summary='Average IAC steps'
         if metric in TPS_AXES:
             variation=metric=='TPS_Variation'
@@ -48,7 +48,7 @@ class MapPanel(tk.Frame):
         rows,columns,row_axis,column_axis=(RPM_BINS,MAP_BINS,'RPM','MAP kPa') if self.metric=='O2' else PAIR_AXES[self.metric]
         values={cell:cell_value(self.metric,entry) for cell,entry in cells.items()}
         low,high=displayed_range(values.values());total=sum(e['count'] for e in cells.values())
-        self.scale.configure(text=f'{self.summary} · {total} samples')
+        self.scale.configure(text=f'{self.summary} · n={total}\nRecent 15 s; 3 s weight half-life. Untouched cells held.')
         draw_legend(self.legend,low,high,self.unit)
         width=max(200,self.winfo_width()-16)
         self.heading.configure(wraplength=width);self.info.configure(wraplength=width)

@@ -8,6 +8,8 @@ import re
 import tempfile
 import threading
 import time
+from collections import deque
+from .recent_average import RecentAverages,weighted_value
 
 RPM_BINS=tuple(range(0,5001,250))
 MAP_BINS=tuple(range(0,111,10))
@@ -23,6 +25,7 @@ PAIR_AXES={**IAC_AXES,**TPS_AXES,**O2_AXES}
 
 
 def cell_value(metric,entry):
+    if 'weight_sum' in entry:return weighted_value(metric,entry)
     if metric=='TPS_Variation':
         return math.sqrt(max(0,entry['m2'])/(entry['count']-1)) if entry['count']>=2 else None
     return entry['sum']/entry['count']
@@ -68,6 +71,9 @@ class ObservedMaps:
             if not (0<=r<len(rows)-1 and 0<=c<len(columns)-1):raise ValueError('Invalid cell')
             if type(value['count']) is not int or value['count']<1 or not math.isfinite(value['sum']):raise ValueError('Invalid value')
             if data['metric'] in TPS_AXES and (not math.isfinite(value['mean']) or not math.isfinite(value['m2']) or value['m2']<0):raise ValueError('Invalid TPS statistics')
+            if 'weight_sum' in value:
+                if any(not math.isfinite(value[n]) for n in ('mean','m2','weight_sum','weight_squared_sum')) or value['weight_sum']<=0 or value['weight_squared_sum']<=0 or value['m2']<0:
+                    raise ValueError('Invalid recent statistics')
 
     def observe(self,snapshot,received):
         rpm=snapshot.rpm;pressure=snapshot.map_kpa
@@ -84,8 +90,10 @@ class ObservedMaps:
                 key=(*context,metric)
                 data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,
                     unit=unit,rpm_bins=list(RPM_BINS),map_bins=list(MAP_BINS),cells={}))
-                entry=data['cells'].setdefault(cell,dict(sum=0,count=0))
-                entry['sum']+=value;entry['count']+=1
+                if metric=='Samples':
+                    entry=data['cells'].setdefault(cell,dict(sum=0,count=0))
+                    entry['sum']+=value;entry['count']+=1
+                else:data['cells'][cell]=self.recent.add(key,cell,value,received)
                 self.updated[(key,cell)]=received;self.dirty.add(key)
             self._observe_iac(snapshot,received,context)
             self._observe_tps(snapshot,received,context)
@@ -96,22 +104,42 @@ class ObservedMaps:
         self.wake.set()
 
     def reset_transients(self):
+        self.recent=RecentAverages()
+        self._reset_iac()
+
+    def _reset_iac(self):
         self.iac_context=None;self.iac_last=None;self.closed_tps=None
         self.was_closed=None;self.throttle_closed_at=None
+        self.idle_since=None;self.idle_load=None;self.idle_window=deque()
 
     def _observe_iac(self,s,received,context):
         if s.data_standard not in ('a179','a058') or not hasattr(s,'raw_fields'):
-            self.reset_transients();return
+            return
         if self.iac_context!=context or self.iac_last is None or not 0<received-self.iac_last<=4:
-            self.reset_transients();self.iac_context=context
+            self._reset_iac();self.iac_context=context
+            self.recent.forget_metric('IAC_Idle');self.recent.forget_metric('IAC_Return')
         self.iac_last=received
         idle=bool(s.raw_fields['MW2']&128)
         if idle and s.speed_mph==0:
             self.closed_tps=s.tps_voltage if self.closed_tps is None else min(self.closed_tps,s.tps_voltage)
-            self._pair_add(context,'IAC_Idle',s.coolant_f,0 if s.raw_fields['MCU2IO']&16 else 1,s.iac_steps,received)
+            load=s.raw_fields['MCU2IO']&0x90  # P/N and A/C request states.
+            if self.idle_since is None or self.idle_load!=load or (self.idle_window and
+                    (abs(s.tps_voltage-self.idle_window[-1][2])>.03 or abs(s.rpm-self.idle_window[-1][1])>75)):
+                self.idle_since=received;self.idle_load=load;self.idle_window.clear()
+                self.recent.forget_metric('IAC_Idle')
+            self.idle_window.append((received,s.rpm,s.tps_voltage))
+            while len(self.idle_window)>1 and self.idle_window[1][0]<=received-3:self.idle_window.popleft()
+            stable=(len(self.idle_window)>=3 and received-self.idle_window[0][0]>=3 and
+                    max(x[1] for x in self.idle_window)-min(x[1] for x in self.idle_window)<=75 and
+                    max(x[2] for x in self.idle_window)-min(x[2] for x in self.idle_window)<=.03)
+            if received-self.idle_since>=5 and stable:
+                self._pair_add(context,'IAC_Idle',s.coolant_f,0 if s.raw_fields['MCU2IO']&16 else 1,s.iac_steps,received)
+        else:
+            self.idle_since=None;self.idle_window.clear()
         if self.closed_tps is None:return
         closed=s.tps_voltage<=self.closed_tps+.03
-        if closed and self.was_closed is False:self.throttle_closed_at=received
+        if closed and self.was_closed is False:
+            self.throttle_closed_at=received;self.recent.forget_metric('IAC_Return')
         if not closed:self.throttle_closed_at=None
         self.was_closed=closed
         if closed and self.throttle_closed_at is not None:
@@ -124,7 +152,7 @@ class ObservedMaps:
         key=(*context,metric)
         data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='V' if metric in O2_AXES else 'steps',
             row_bins=list(rows),column_bins=list(columns),row_axis=row_axis,column_axis=column_axis,cells={}))
-        entry=data['cells'].setdefault(cell,dict(sum=0,count=0));entry['sum']+=value;entry['count']+=1
+        data['cells'][cell]=self.recent.add(key,cell,value,received)
         self.updated[(key,cell)]=received;self.dirty.add(key)
 
     def _observe_tps(self,s,received,context):
@@ -137,10 +165,7 @@ class ObservedMaps:
             data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,
                 unit='%' if metric=='TPS_Average' else 'percentage points',row_bins=list(rows),column_bins=list(columns),
                 row_axis='RPM',column_axis='MAP kPa',cells={}))
-            entry=data['cells'].setdefault(cell,dict(sum=0,count=0,mean=0,m2=0))
-            entry['count']+=1;entry['sum']+=value
-            delta=value-entry['mean'];entry['mean']+=delta/entry['count']
-            entry['m2']+=delta*(value-entry['mean'])
+            data['cells'][cell]=self.recent.add(key,cell,value,received)
             self.updated[(key,cell)]=received;self.dirty.add(key)
 
     def view(self,metric):

@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026.11.29.2302
+
+- Use finite exponential map averages: 15-second window, three-second weight half-life, fresh visits after ten seconds; retain untouched saved cells.
+- Gate steady-idle IAC samples with a five-second delay and three-second RPM/TPS stability check. Separate return-to-idle events.
+- Include paired O2 RPM/MAP and RPM/TPS maps, five-tick legends, corrected axes, gray single-sample variation, and all pending dashboard color and nominal updates.
+- Validate recent averaging, held cells, persistence, settling, event separation and Dashboard/Focused sample colors.
+
 ## 2026.11.28.2225
 
 - Automatically select between the known 20-byte A058 C1500 and 23-byte A179 G2500 profiles.

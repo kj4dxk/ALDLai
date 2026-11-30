@@ -1,7 +1,7 @@
 """Touch-sized observed-map viewer, updated by the normal UI poll."""
 import time
 import tkinter as tk
-from .maps import RPM_BINS,MAP_BINS,METRICS
+from .maps import RPM_BINS,MAP_BINS,METRICS,cell_value
 from .fuel_trim import correction_percent
 from .map_colors import SCALES,cell_colors,displayed_range
 from .map_legend import draw_legend
@@ -46,6 +46,7 @@ class MapView(tk.Frame):
             description=('IAC commanded position (steps), not measured valve position.\nBlank = no samples; inverted = updating. Return-to-idle learning starts after stationary idle establishes closed TPS; gaps and reconnects reset its timer.\n'+('' if context[0] in ('a179','a058') else 'IAC condition maps require the A179 or A058 decoder.')) if self.metric=='IAC' else 'RPM rows × MAP kPa columns; moving, engine-running samples.\nLeft: average TPS %. Right: TPS sample standard deviation (percentage points). Higher variation can reflect gear changes or mixed conditions, not necessarily hesitation.\nEach cell shows n, the sample count; variation at n=1 shows gray N/A. Inverted = updating.'
             self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — '+description,wraplength=max(250,self.winfo_width()-16))
             if self.metric=='O2':self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — Average O2 voltage: RPM × MAP on the left; RPM × TPS on the right.\nRunning-engine samples, including open loop. Blank = no samples; inverted = updating.')
+            self.info.configure(text=self.info.cget('text')+'\nRecent averages: 15 s window, 3 s half-life; fresh visit after >10 s replaces previous data. Saved cells held until updated.')
             for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
             from .iac_view import IACView,TPSView,O2View
             attr={'IAC':'iac_view','TPS':'tps_view','O2':'o2_view'}[self.metric]
@@ -62,7 +63,7 @@ class MapView(tk.Frame):
         if not self.legend.winfo_manager():self.legend.pack(fill='x',padx=8,before=self.area)
         key,cells,flashes=self.store.view(self.metric)
         trim=self.metric in ('INT','BLM')
-        values={cell:(entry['count'] if self.metric=='Samples' else entry['sum']/entry['count']) for cell,entry in cells.items()}
+        values={cell:(entry['count'] if self.metric=='Samples' else cell_value(self.metric,entry)) for cell,entry in cells.items()}
         if trim:values={cell:correction_percent(value) for cell,value in values.items()}
         low,high=displayed_range(values.values())
         explanation={
@@ -74,7 +75,9 @@ class MapView(tk.Frame):
             ('sample counts' if self.metric=='Samples' else 'averages')+
             (' (% fuel correction; nominal 0 %)' if trim else f' ({METRICS[self.metric][1]})')+
             ('\n'+explanation if explanation else '')+
-            '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
+            '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\n'+
+            ('Samples are lifetime counts. ' if self.metric=='Samples' else 'Recent 15 s; 3 s weight half-life; revisit after >10 s starts fresh. Untouched cells held.\n')+
+            'Blank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
         unit=SCALES[self.metric][2]

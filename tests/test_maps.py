@@ -34,7 +34,9 @@ class MapTests(unittest.TestCase):
             store=ObservedMaps(folder,'a179')
             try:
                 key,cells,flashes=store.view('BLM')
-                self.assertEqual(cells['2,4'],dict(sum=224,count=2))
+                self.assertEqual(cells['2,4']['sum'],224)
+                self.assertEqual(cells['2,4']['count'],2)
+                self.assertIn('weight_sum',cells['2,4'])
                 self.assertEqual(flashes,{})
                 store.observe(sample(prom_id=456),time.monotonic())
                 self.assertEqual(store.view('BLM')[1]['2,4']['count'],1)

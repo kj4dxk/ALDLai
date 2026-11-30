@@ -24,8 +24,7 @@ class IACMapTests(unittest.TestCase):
                 store.observe(sample(),0)
                 store.observe(sample(pn=False),1)
                 idle=store.view('IAC_Idle')[1]
-                self.assertEqual({c.split(',')[1] for c in idle},{'0','1'})
-                self.assertEqual(sum(v['count'] for v in idle.values()),2)
+                self.assertEqual(idle,{})  # Neither idle/load episode has settled.
                 store.observe(sample(idle=False,tps=60,rpm=1500,speed=20),2)
                 self.assertFalse(store.view('IAC_Return')[1])
                 store.observe(sample(idle=False,rpm=1000,speed=20),3)

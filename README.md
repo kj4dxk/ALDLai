@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.1350**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.29.2302**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
 in the always-visible list and **Save and connect**. The list refreshes every
@@ -420,7 +420,7 @@ normal close in a temporary configuration without opening USB or MQTT connection
 
 ### Observed maps
 
-**Maps** builds BLM and INT averages (counts), O2 averages (volts), and sample counts
+**Maps** builds recent BLM and INT averages (counts), O2 averages (volts), and sample counts
 from running-engine frames, including open-loop operation. Rows are RPM bins;
 columns are manifold absolute pressure in kPa. These are observed data, not
 ECM tune tables. Tap a map button; drag or scroll the grid to see all cells.
@@ -431,6 +431,12 @@ file beside the EXE, restored at startup, and updated during live reception.
 Decoder/PROM identities stay separate. Blank cells have no samples. Recording
 playback is not accumulated again. Logs and config.toml now share the EXE folder;
 source runs use the project folder. Keep the EXE and its data together when moving it.
+
+Averages use exponentially weighted observations from the latest 15 seconds
+within each cell, with a three-second weight half-life. A revisit after more
+than ten seconds, reconnect, or restart starts fresh and replaces the previous
+estimate. Untouched saved cells remain visible. Sample-count maps remain lifetime
+counts. See [map averaging and settling](docs/Map-Averaging.md).
 
 INT and BLM are displayed and published as fuel correction percentages:
 (counts / 128 - 1) * 100, with nominal 0%. Event counters remain counts.
@@ -444,7 +450,8 @@ with live values. Colors are relative to that map, not diagnostic limits. Updati
 
 Maps > IAC shows two tables side by side, saved separately beside the EXE.
 Idle IAC: coolant temperature rows (40-240 F, 10 F bins) and Park/Neutral or
-Drive columns, using stationary ECM-indicated idle samples. Return-to-idle IAC:
+Drive columns, using stationary ECM-indicated idle samples after a five-second
+settling delay and a three-second RPM/TPS stability check. Return-to-idle IAC:
 RPM rows (0-3000, 250 RPM bins) and seconds since throttle closure columns
 (0-30 seconds, 2-second bins). Each cell is average commanded IAC steps.
 The A179/A058 decoder must first observe stationary idle to establish closed
@@ -457,9 +464,9 @@ Each table has its own smooth dynamic color scale and update inversion.
 Maps > TPS shows two side-by-side maps with shared RPM rows (250 RPM bins)
 and MAP pressure columns (10 kPa bins). The left is average TPS (%); the right
 is TPS sample standard deviation in percentage points. Both include only moving,
-engine-running frames. Each cell shows its sample count n; n < 2 leaves standard
-deviation blank. Online Welford statistics persist with each map and resume
-after reload. Each pane uses its own dynamic smooth color scale. Variation
+engine-running frames. Each cell shows its retained sample count n; n < 2 shows
+gray N/A. Weighted statistics persist for display; the first new visit replaces
+the saved result after reload. Each pane uses its own dynamic smooth color scale. Variation
 reflects the spread of observations, including mixed gears/conditions, and does
 not by itself establish hesitation. Maps > Samples remains the coverage map.
 
