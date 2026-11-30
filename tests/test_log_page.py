@@ -42,7 +42,7 @@ class LogPageTests(unittest.TestCase):
                 old.unlink();ui.refresh_log_page();self.assertIsNone(ui.log_path)
                 with patch('g2500_aldl.logging_io.most_recent_log',side_effect=OSError('unavailable')):
                     ui.refresh_log_page();self.assertIn('Unable to read',ui.log_info.cget('text'))
-                self.assertEqual(list(ui.nav_buttons)[:5],['Config','Dashboard','Focused','Gauges','Log'])
+                self.assertEqual(list(ui.nav_buttons)[:6],['Config','Dashboard','Focused','Gauges','Maps','Log'])
             finally:ui.close();root.mainloop()
 
     def test_multiresolution_windows_icon(self):

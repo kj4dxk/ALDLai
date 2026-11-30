@@ -355,8 +355,8 @@ class VanDisplay:
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
         self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
-        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Log',self.show_log),
-                             ('Maps',self.show_maps),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+        for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
+                             ('Log',self.show_log),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
             row.pack_propagate(False)
             self.nav_rows[name]=row
