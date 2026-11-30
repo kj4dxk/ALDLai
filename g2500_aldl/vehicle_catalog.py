@@ -32,6 +32,22 @@ def applications():
 APPLICATIONS=applications()
 
 
+def application_label(application):
+    """Clarify VIN engine codes without changing persisted catalog identities."""
+    text=re.sub(r'\(([A-Z0-9])\)',r'(VIN: \1)',application.description)
+    text=re.sub(r'\(VIN\s*=\s*([A-Z0-9])\)',r'(VIN: \1)',text)
+    return text
+
+
+def application_engine_note(application):
+    text='VIN means the engine code at position 8, not the body/platform code.'
+    if 'LG4' in application.description:
+        text+=' H / LG4: Chevrolet 305 cu in (5.0L), four-barrel carburetor.'
+    elif 'L69' in application.description:
+        text+=' G / L69: Chevrolet 305 cu in (5.0L) High Output, four-barrel carburetor.'
+    return text
+
+
 def find_application(selection):
     """Accept older manual selections that stored engine as 'Not listed'."""
     engine=selection.get('engine')

@@ -2,7 +2,7 @@
 import json,os,re,tempfile
 from pathlib import Path
 from .configuration import default_config_path,ensure_user_configuration,read_toml
-from .vehicle_catalog import APPLICATIONS,application_notes,find_application
+from .vehicle_catalog import APPLICATIONS,application_notes,find_application,application_label,application_engine_note
 
 def selection_required(path=None):
     path=Path(path or default_config_path())
@@ -53,7 +53,7 @@ def application_notes_file(application,directory):
         'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
         'All entries here are the original 160-baud WinALDL families, using FT232R D2XX or a compatible COM sampling cable. '
         'Manual and Not listed provide the same ECU choices, with engine N/A.\n\n')
-    text=('Selected application: '+application.description+'\nECM / WinALDL family: '+application.ecu+
+    text=('Selected application: '+application_label(application)+'\n'+application_engine_note(application)+'\nECM / WinALDL family: '+application.ecu+
           '\n\n'+application_notes(application)+'\n\n'+introduction)
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     path=directory/'WinALDL-Application-and-Bit-Notes.txt'
@@ -123,13 +123,21 @@ def build_chooser(parent,path=None,on_save=None):
         for i,a in enumerate(visible):
             if table.exists(str(i)):
                 interpretation='WinALDL 1.10a' if a.standard.startswith('legacy_') else a.standard.upper()
-                table.item(str(i),values=(fit(a.description)+'\n'+fit(a.ecu+' · '+interpretation),))
+                table.item(str(i),values=(fit(application_label(a))+'\n'+fit(a.ecu+' · '+interpretation),))
+    engine_note=ttk.Label(frame,text='',wraplength=1000,font=('Segoe UI',11))
+    engine_note.grid(row=4,column=0,sticky='ew',pady=(0,8))
+    engine_note.bind('<Configure>',lambda event:engine_note.configure(wraplength=max(100,event.width)))
+    def show_engine_note(*_):
+        if table.selection():
+            a=visible[int(table.selection()[0])]
+            engine_note.configure(text=application_label(a)+'\n'+application_engine_note(a))
+    table.bind('<<TreeviewSelect>>',show_engine_note)
     def open_notes():
         if not table.selection():return
         try:os.startfile(str(application_notes_file(visible[int(table.selection()[0])],path.parent)))
         except (OSError,UnicodeError) as exc:messagebox.showerror('Unable to open notes',str(exc),parent=window)
     notes_button=ttk.Button(frame,text='Open WinALDL application and bit notes',command=open_notes)
-    notes_button.grid(row=4,column=0,sticky='w',pady=(4,8))
+    notes_button.grid(row=5,column=0,sticky='w',pady=(4,8))
     def refresh(*_):
         nonlocal engine
         engines=sorted({a.engine for a in APPLICATIONS if a.year==year})
@@ -154,7 +162,7 @@ def build_chooser(parent,path=None,on_save=None):
         except (OSError,ValueError) as exc:
             messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
         pulse.stop()
-    buttons=ttk.Frame(frame);buttons.grid(row=5,column=0,sticky='ew',pady=(8,0))
+    buttons=ttk.Frame(frame);buttons.grid(row=6,column=0,sticky='ew',pady=(8,0))
     save_button=ttk.Button(buttons,text='Save and connect',command=save)
     save_button.pack(side='right',pady=4)
     pulse=SaveButtonPulse(save_button)
