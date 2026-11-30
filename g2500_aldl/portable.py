@@ -94,6 +94,9 @@ def smoke_test(output):
                 assert ui.pages['Maps'].winfo_manager()=='pack'
                 assert ui.maps.view('BLM')[1]
                 report['maps']=True
+                ui.pages['Maps'].buttons['IAC'].invoke();root.update_idletasks();ui.paint()
+                assert len(ui.pages['Maps'].iac_view.panels)==2
+                report['iac_maps']=True
                 ui.configure_vehicle()
                 from .connections import available_ports
                 assert isinstance(available_ports(),tuple)

@@ -73,3 +73,15 @@ Map cells use the Lovelace ALDL weather-map palette: blue, cyan, green, yellow,
 orange, red, purple. Each map automatically scales from its lowest to highest populated cell.
 Blank cells are excluded; equal values use the middle color. The legend updates
 with live values. Colors are relative to that map, not diagnostic limits. Updating cells swap their normal background/text colors.
+
+Maps > IAC shows two tables side by side, saved separately beside the EXE.
+Idle IAC: coolant temperature rows (40-240 F, 10 F bins) and Park/Neutral or
+Drive columns, using stationary ECM-indicated idle samples. Return-to-idle IAC:
+RPM rows (0-3000, 250 RPM bins) and seconds since throttle closure columns
+(0-30 seconds, 2-second bins). Each cell is average commanded IAC steps.
+The A179/A058 decoder must first observe stationary idle to establish closed
+TPS; closure means within 0.03 V of that learned position. A transition from
+open to closed throttle starts the timer. Reopening, engine stop, reconnects,
+and timing discontinuities/gaps over 4 seconds reset the return state. These
+are sampled observations, not exact subsecond throttle-release measurements.
+Each table has its own smooth dynamic color scale and update inversion.

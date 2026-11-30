@@ -234,6 +234,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
                 connection=D2XXReader(D2XXConfig(pinned_serial,baudrate=baud,frame_length=frame_length))
                 label=f'FT232R {pinned_serial} / D2XX {baud}'
             with connection as reader:
+                if maps is not None:maps.reset_transients()
                 detector=KnownProfileDetector()
                 messages.put(('connection',True))
                 messages.put(('status', f'CONNECTED  |  {label}  |  waiting for van data'))

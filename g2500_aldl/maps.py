@@ -13,6 +13,10 @@ RPM_BINS=tuple(range(0,5001,250))
 MAP_BINS=tuple(range(0,111,10))
 METRICS={'BLM':('block_learn','counts'),'INT':('integrator','counts'),
          'O2':('oxygen_voltage','V'),'Samples':(None,'samples')}
+IAC_AXES={
+    'IAC_Idle':(tuple(range(40,241,10)),(0,1,2),'Coolant °F','Transmission'),
+    'IAC_Return':(tuple(range(0,3001,250)),tuple(range(0,31,2)),'RPM','Seconds since throttle closed'),
+}
 
 
 class ObservedMaps:
@@ -20,6 +24,7 @@ class ObservedMaps:
         self.directory=Path(directory);self.standard=standard;self.context=None
         self.tables={};self.updated={};self.error='';self.load_errors=[]
         self.lock=threading.Lock();self.dirty=set();self.wake=threading.Event()
+        self.reset_transients()
         self.stopping=threading.Event();self.done=threading.Event()
         try:
             self.directory.mkdir(parents=True,exist_ok=True)
@@ -41,18 +46,24 @@ class ObservedMaps:
 
     @staticmethod
     def validate(data):
-        if data['version']!=1 or data['metric'] not in METRICS:raise ValueError('Unknown map format')
+        if data['version']!=1 or data['metric'] not in (*METRICS,*IAC_AXES):raise ValueError('Unknown map format')
         if not re.fullmatch(r'[a-z0-9_]+',data['standard']) or type(data['prom_id']) is not int:raise ValueError('Invalid map identity')
-        if data['rpm_bins']!=list(RPM_BINS) or data['map_bins']!=list(MAP_BINS):raise ValueError('Unsupported map axes')
+        if data['metric'] in IAC_AXES:
+            rows,columns,*_=IAC_AXES[data['metric']]
+            if data['row_bins']!=list(rows) or data['column_bins']!=list(columns):raise ValueError('Unsupported IAC axes')
+        else:
+            rows,columns=RPM_BINS,MAP_BINS
+            if data['rpm_bins']!=list(rows) or data['map_bins']!=list(columns):raise ValueError('Unsupported map axes')
         for cell,value in data['cells'].items():
             r,c=map(int,cell.split(','))
-            if not (0<=r<len(RPM_BINS)-1 and 0<=c<len(MAP_BINS)-1):raise ValueError('Invalid cell')
+            if not (0<=r<len(rows)-1 and 0<=c<len(columns)-1):raise ValueError('Invalid cell')
             if type(value['count']) is not int or value['count']<1 or not math.isfinite(value['sum']):raise ValueError('Invalid value')
 
     def observe(self,snapshot,received):
         rpm=snapshot.rpm;pressure=snapshot.map_kpa
         if rpm is None or pressure is None or not math.isfinite(rpm) or not math.isfinite(pressure):return
-        if not (0<rpm<RPM_BINS[-1] and 0<=pressure<MAP_BINS[-1]):return
+        if not (0<rpm<RPM_BINS[-1] and 0<=pressure<MAP_BINS[-1]):
+            self.reset_transients();return
         context=(snapshot.data_standard,int(snapshot.prom_id or 0))
         cell=f'{bisect.bisect_right(RPM_BINS,rpm)-1},{bisect.bisect_right(MAP_BINS,pressure)-1}'
         with self.lock:
@@ -66,7 +77,40 @@ class ObservedMaps:
                 entry=data['cells'].setdefault(cell,dict(sum=0,count=0))
                 entry['sum']+=value;entry['count']+=1
                 self.updated[(key,cell)]=received;self.dirty.add(key)
+            self._observe_iac(snapshot,received,context)
         self.wake.set()
+
+    def reset_transients(self):
+        self.iac_context=None;self.iac_last=None;self.closed_tps=None
+        self.was_closed=None;self.throttle_closed_at=None
+
+    def _observe_iac(self,s,received,context):
+        if s.data_standard not in ('a179','a058') or not hasattr(s,'raw_fields'):
+            self.reset_transients();return
+        if self.iac_context!=context or self.iac_last is None or not 0<received-self.iac_last<=4:
+            self.reset_transients();self.iac_context=context
+        self.iac_last=received
+        idle=bool(s.raw_fields['MW2']&128)
+        if idle and s.speed_mph==0:
+            self.closed_tps=s.tps_voltage if self.closed_tps is None else min(self.closed_tps,s.tps_voltage)
+            self._iac_add(context,'IAC_Idle',s.coolant_f,0 if s.raw_fields['MCU2IO']&16 else 1,s.iac_steps,received)
+        if self.closed_tps is None:return
+        closed=s.tps_voltage<=self.closed_tps+.03
+        if closed and self.was_closed is False:self.throttle_closed_at=received
+        if not closed:self.throttle_closed_at=None
+        self.was_closed=closed
+        if closed and self.throttle_closed_at is not None:
+            self._iac_add(context,'IAC_Return',s.rpm,received-self.throttle_closed_at,s.iac_steps,received)
+
+    def _iac_add(self,context,metric,row_value,column_value,value,received):
+        rows,columns,row_axis,column_axis=IAC_AXES[metric]
+        if not (rows[0]<=row_value<rows[-1] and columns[0]<=column_value<columns[-1]):return
+        cell=f'{bisect.bisect_right(rows,row_value)-1},{bisect.bisect_right(columns,column_value)-1}'
+        key=(*context,metric)
+        data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='steps',
+            row_bins=list(rows),column_bins=list(columns),row_axis=row_axis,column_axis=column_axis,cells={}))
+        entry=data['cells'].setdefault(cell,dict(sum=0,count=0));entry['sum']+=value;entry['count']+=1
+        self.updated[(key,cell)]=received;self.dirty.add(key)
 
     def view(self,metric):
         with self.lock:

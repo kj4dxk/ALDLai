@@ -1,0 +1,66 @@
+"""Side-by-side persistent IAC observations with independent smooth scales."""
+import tkinter as tk
+import time
+from .maps import IAC_AXES
+from .map_colors import displayed_range,cell_colors,smooth_color
+
+
+class IACPanel(tk.Frame):
+    def __init__(self,parent,store,metric):
+        super().__init__(parent,bg='#050909',highlightbackground='#004080',highlightthickness=1)
+        self.store=store;self.metric=metric
+        idle=metric=='IAC_Idle'
+        title='Idle IAC vs Coolant Temperature' if idle else 'Return-to-Idle IAC'
+        detail='Stationary ECM-indicated idle; columns distinguish transmission load.' if idle else 'Closed throttle for up to 30 seconds after release; columns are elapsed seconds.'
+        self.heading=tk.Label(self,text=title,bg='#050909',fg='#ffffff',font=('Segoe UI',14,'bold'),wraplength=300)
+        self.heading.pack(fill='x',padx=6,pady=6)
+        self.info=tk.Label(self,text=detail,bg='#050909',fg='#cccccc',font=('Segoe UI',10),wraplength=300,justify='left')
+        self.info.pack(fill='x',padx=6)
+        self.scale=tk.Label(self,bg='#050909',fg='#ffffff',font=('Segoe UI',10));self.scale.pack(fill='x',pady=6)
+        area=tk.Frame(self,bg='#050909');area.pack(fill='both',expand=True)
+        self.canvas=tk.Canvas(area,bg='#050909',highlightthickness=0)
+        ys=tk.Scrollbar(area,orient='vertical',command=self.canvas.yview,width=30)
+        xs=tk.Scrollbar(area,orient='horizontal',command=self.canvas.xview,width=30)
+        ys.pack(side='right',fill='y');xs.pack(side='bottom',fill='x');self.canvas.pack(fill='both',expand=True)
+        self.canvas.configure(yscrollcommand=ys.set,xscrollcommand=xs.set)
+        self.canvas.bind('<ButtonPress-1>',lambda e:self.canvas.scan_mark(e.x,e.y))
+        self.canvas.bind('<B1-Motion>',lambda e:self.canvas.scan_dragto(e.x,e.y,gain=1))
+        self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
+
+    def refresh(self):
+        _,cells,flashes=self.store.view(self.metric)
+        rows,columns,row_axis,column_axis=IAC_AXES[self.metric]
+        values={cell:entry['sum']/entry['count'] for cell,entry in cells.items()}
+        low,high=displayed_range(values.values());total=sum(e['count'] for e in cells.values())
+        self.scale.configure(text=f'Average IAC steps · {total} samples\nAuto scale {low:.1f}–{high:.1f} steps')
+        width=max(200,self.winfo_width()-16)
+        self.heading.configure(wraplength=width);self.info.configure(wraplength=width)
+        c=self.canvas;c.delete('all');left=78;cw=68;rh=48;top=70;now=time.monotonic()
+        # Use the same smooth weather curve as the other maps.
+        for i in range(150):
+            c.create_rectangle(left+i*2,0,left+(i+1)*2,15,fill=smooth_color(i/149 if low!=high else .5),outline='')
+        c.create_text(5,37,text=row_axis,anchor='w',fill='#ffffff',font=('Segoe UI',10))
+        for col in range(len(columns)-1):
+            label=('P / N' if col==0 else 'Drive') if self.metric=='IAC_Idle' else f'{columns[col]}–{columns[col+1]} s'
+            c.create_text(left+(col+.5)*cw,45,text=label,fill='#ffffff',font=('Segoe UI',10))
+        for row in range(len(rows)-1):
+            y=top+row*rh
+            c.create_text(4,y+rh/2,text=f'{rows[row]}–{rows[row+1]}',anchor='w',fill='#ffffff',font=('Segoe UI',10))
+            for col in range(len(columns)-1):
+                cell=f'{row},{col}';value=values.get(cell);updating=now-flashes.get(cell,float('-inf'))<1.1
+                bg,fg=cell_colors('IAC',value,updating,bounds=(low,high));x=left+col*cw
+                c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
+                if value is not None:c.create_text(x+cw/2,y+rh/2,text=f'{value:.1f}',fill=fg,font=('Consolas',12))
+        c.configure(scrollregion=(0,0,max(left+(len(columns)-1)*cw,left+300),top+(len(rows)-1)*rh))
+
+
+class IACView(tk.Frame):
+    def __init__(self,parent,store):
+        super().__init__(parent,bg='#050909')
+        self.panels=[]
+        for metric in IAC_AXES:
+            panel=IACPanel(self,store,metric);panel.pack(side='left',fill='both',expand=True,padx=3)
+            self.panels.append(panel)
+
+    def refresh(self):
+        for panel in self.panels:panel.refresh()
