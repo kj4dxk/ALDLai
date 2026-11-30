@@ -10,7 +10,7 @@ def selection_required(path=None):
     data=read_toml(path);s=data.get('selection',{})
     return s.get('location')!=str(path.resolve()) or find_application(s) is None
 
-def save_selection(application,path=None,transport=None):
+def save_selection(application,path=None,transport=None,vin=''):
     if application not in APPLICATIONS:raise ValueError('Unknown vehicle application')
     path=ensure_user_configuration(path)
     original=path.read_text(encoding='utf-8')
@@ -31,6 +31,11 @@ def save_selection(application,path=None,transport=None):
         original=re.sub(r'(?ms)^\[transport\]\s*\n.*?(?=^\[|\Z)',update,original)
     fields=dict(year=application.year,engine=application.engine,application=application.description,
                 data_standard=application.standard,ecu=application.ecu,location=str(path.resolve()))
+    if vin:
+        from .vin import narrow_by_vin
+        filtered=narrow_by_vin(vin)
+        if application not in filtered.applications:raise ValueError('Selected application does not match VIN')
+        fields['vin']=filtered.vin
     text=original.rstrip()+'\n\n[selection]\n'+''.join(f'{k} = {json.dumps(v,ensure_ascii=False)}\n' for k,v in fields.items())
     # Parse before replacing; a failed save leaves the original file intact.
     from .configuration import tomllib
@@ -86,7 +91,17 @@ def build_chooser(parent,path=None,on_save=None):
     frame.columnconfigure(0,weight=1)
     frame.rowconfigure(2,weight=1,minsize=target*2)
     ttk.Label(frame,text='Choose vehicle and data stream',font=('Segoe UI',15,'bold')).grid(row=0,column=0,sticky='w')
-    ttk.Label(frame,text='Tap a year, engine, and application. Swipe or scroll any list. Confirm the installed ECM/PROM.',wraplength=1100,font=('Segoe UI',12)).grid(row=1,column=0,sticky='ew',pady=(4,12))
+    import tkinter as tk
+    vin_area=ttk.Frame(frame);vin_area.grid(row=1,column=0,sticky='ew',pady=(4,8));vin_area.columnconfigure(1,weight=1)
+    ttk.Label(vin_area,text='VIN (optional)',font=('Segoe UI',12)).grid(row=0,column=0,padx=(0,12))
+    vin_value=tk.StringVar(value=current.get('vin',''))
+    style.configure('VIN.TEntry',padding=(12,12))
+    vin_entry=ttk.Entry(vin_area,textvariable=vin_value,font=('Segoe UI',16),style='VIN.TEntry')
+    vin_entry.grid(row=0,column=1,sticky='ew')
+    ttk.Button(vin_area,text='Clear VIN',command=lambda:vin_value.set('')).grid(row=0,column=2,padx=(8,0))
+    vin_status=ttk.Label(vin_area,text='',wraplength=1000,font=('Segoe UI',10))
+    vin_status.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(4,0))
+    vin_status.bind('<Configure>',lambda event:vin_status.configure(wraplength=max(100,event.width)))
     controls=ttk.Frame(frame);controls.grid(row=2,column=0,sticky='nsew',pady=12)
     controls.rowconfigure(0,weight=1)
     controls.columnconfigure(0,weight=0,minsize=pixels(window,112))
@@ -112,6 +127,8 @@ def build_chooser(parent,path=None,on_save=None):
     connection.grid(row=3,column=0,sticky='ew',pady=(0,8))
     style.configure('Vertical.TScrollbar',width=pixels(window,48),arrowsize=pixels(window,48))
     visible=[]
+    pool=APPLICATIONS
+    vin_ok=True
     def label_choices(*_):
         import tkinter.font as tkfont
         font=tkfont.Font(window,font=('Segoe UI',12))
@@ -134,6 +151,9 @@ def build_chooser(parent,path=None,on_save=None):
             from .wiring import connection_notice
             baud=read_toml(path).get('transport',{}).get('baudrate',4800) if path.exists() else 4800
             connection.set_wiring_notice(connection_notice(a,baud))
+        else:
+            engine_note.configure(text='No matching application. Clear VIN to browse all choices.')
+            connection.set_wiring_notice('Select an application to see its wiring requirements.')
     table.bind('<<TreeviewSelect>>',show_engine_note)
     def open_notes():
         if not table.selection():return
@@ -142,14 +162,20 @@ def build_chooser(parent,path=None,on_save=None):
     notes_button=ttk.Button(frame,text='Open WinALDL application and bit notes',command=open_notes)
     notes_button.grid(row=5,column=0,sticky='w',pady=(4,8))
     def refresh(*_):
-        nonlocal engine
-        engines=sorted({a.engine for a in APPLICATIONS if a.year==year})
-        if engine not in engines:engine=engines[0]
+        nonlocal engine,year
+        years=sorted({a.year for a in pool})
+        if tuple(year_list.get_children())!=tuple(years):
+            year_list.delete(*year_list.get_children())
+            for value in years:year_list.insert('','end',iid=value,values=(value,))
+        if year not in years:year=years[0] if years else ''
+        if year:year_list.selection_set(year);year_list.see(year)
+        engines=sorted({a.engine for a in pool if a.year==year})
+        if engine not in engines:engine=engines[0] if engines else ''
         if tuple(engine_list.get_children())!=tuple(engines):
             engine_list.delete(*engine_list.get_children())
             for value in engines:engine_list.insert('','end',iid=value,values=(value,))
-        engine_list.selection_set(engine);engine_list.see(engine)
-        visible[:]=[a for a in APPLICATIONS if a.year==year and a.engine==engine]
+        if engine:engine_list.selection_set(engine);engine_list.see(engine)
+        visible[:]=[a for a in pool if a.year==year and a.engine==engine]
         table.delete(*table.get_children())
         for i,a in enumerate(visible):table.insert('', 'end',iid=str(i))
         label_choices()
@@ -157,11 +183,12 @@ def build_chooser(parent,path=None,on_save=None):
         if preferred is None:preferred=next((i for i,a in enumerate(visible) if 'G2500' in a.description),0)
         if visible:table.selection_set(str(preferred));table.see(str(preferred))
         show_engine_note()
+        save_button.state(['!disabled'] if visible and vin_ok else ['disabled'])
     def save():
         if not table.selection():return
         selected=visible[int(table.selection()[0])]
         try:
-            save_selection(selected,path,transport=connection.values())
+            save_selection(selected,path,transport=connection.values(),vin=vin_value.get())
             if on_save:on_save(selected)
         except (OSError,ValueError) as exc:
             messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
@@ -170,6 +197,19 @@ def build_chooser(parent,path=None,on_save=None):
     save_button=ttk.Button(buttons,text='Save and connect',command=save)
     save_button.pack(side='right',pady=4)
     pulse=SaveButtonPulse(save_button)
+    def vin_changed(*_):
+        nonlocal pool,vin_ok
+        from .vin import narrow_by_vin
+        try:
+            result=narrow_by_vin(vin_value.get());pool=result.applications;vin_ok=True
+            text=('VIN blank: all choices available.' if not result.vin else
+                  f'{result.year} · VIN engine code {result.engine_code} · '+
+                  ', '.join(sorted({a.engine for a in pool}))+f' · {len(pool)} matching applications. Confirm installed ECM/PROM.')
+            if result.vin and not pool:text=f'{result.year} · VIN engine code {result.engine_code}: no catalog match. Clear VIN to browse manually.'
+        except ValueError as exc:
+            pool=();vin_ok=False;text=str(exc)
+        vin_status.configure(text=text)
+        refresh()
     def selected(view,kind):
         nonlocal year,engine
         if not view.selection():return
@@ -179,7 +219,9 @@ def build_chooser(parent,path=None,on_save=None):
     year_list.bind('<<TreeviewSelect>>',lambda event:selected(year_list,'year'))
     engine_list.bind('<<TreeviewSelect>>',lambda event:selected(engine_list,'engine'))
     table.bind('<Configure>',label_choices)
-    refresh()
+    vin_value.trace_add('write',vin_changed)
+    vin_changed()
+    frame.vin_entry=vin_entry;frame.vin_value=vin_value;frame.vin_status=vin_status
     frame.year_list=year_list;frame.engine_list=engine_list;frame.ecu_list=table
     frame.save_button=save_button;frame.save_pulse=pulse
     frame.notes_button=notes_button
