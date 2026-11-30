@@ -38,9 +38,15 @@ class MapView(tk.Frame):
     def refresh(self):
         key,cells,flashes=self.store.view(self.metric)
         trim=self.metric in ('INT','BLM')
+        explanation={
+            'BLM':'BLM (Block Learn Multiplier) is the ECM\'s learned long-term fuel correction for an RPM/load region; negative percentages mean subtracting fuel and positive percentages mean adding fuel.',
+            'INT':'INT (Integrator) is the ECM\'s short-term fuel correction in response to oxygen-sensor feedback during closed-loop operation; negative percentages mean subtracting fuel and positive percentages mean adding fuel.',
+        }.get(self.metric,'')
+        self.info.configure(wraplength=max(250,self.winfo_width()-16))
         self.info.configure(text=f'{key[0].upper()} / PROM {key[1]} — observed {self.metric} '+
             ('sample counts' if self.metric=='Samples' else 'averages')+
             (' (% fuel correction; nominal 0 %)' if trim else f' ({METRICS[self.metric][1]})')+
+            ('\n'+explanation if explanation else '')+
             '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
