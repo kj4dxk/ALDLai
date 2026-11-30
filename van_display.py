@@ -913,7 +913,7 @@ class VanDisplay:
     def show_maps(self):
         if 'Maps' not in self.pages:
             from g2500_aldl.map_view import MapView
-            self.pages['Maps']=MapView(self.view_host,self.maps)
+            self.pages['Maps']=MapView(self.view_host,self.maps,self.settings.vehicle)
         self.show_page('Maps')
 
     def show_log(self):

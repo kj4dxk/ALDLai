@@ -86,6 +86,25 @@ class MapTests(unittest.TestCase):
         with patch('g2500_aldl.storage.sys.frozen',True,create=True),patch('g2500_aldl.storage.sys.executable',str(Path('build/portable/ALDLai.exe').resolve())):
             self.assertEqual(application_directory(),Path('build/portable').resolve())
 
+    def test_warning_reference_visible_on_each_map_and_not_assumed_for_other_vehicles(self):
+        import tkinter as tk
+        from g2500_aldl.map_view import MapView
+        with TemporaryDirectory() as folder:
+            store=ObservedMaps(folder,'a179');root=tk.Tk();root.withdraw()
+            try:
+                view=MapView(root,store,dict(year=1992,model='G2500 Vandura',engine='5.7L TBI L05'))
+                for metric in ('BLM','INT','O2','Samples'):
+                    view.choose(metric)
+                    items=view.canvas.find_withtag('rpm-warning')
+                    self.assertEqual(len(items),2)
+                    line=next(i for i in items if view.canvas.type(i)=='line')
+                    self.assertEqual(view.canvas.itemcget(line,'fill'),'#ff0000')
+                    self.assertEqual(float(view.canvas.itemcget(line,'width')),6)
+                    self.assertIn('maximum unverified',view.info.cget('text'))
+                other=MapView(root,store,dict(year=1992,model='Other',engine='4.3L'))
+                other.refresh();self.assertFalse(other.canvas.find_withtag('rpm-warning'))
+            finally:root.destroy();self.finish(store)
+
     def test_settings_migration_preserves_credentials_and_does_not_overwrite(self):
         from g2500_aldl.configuration import migrate_legacy_configuration
         with TemporaryDirectory() as folder:

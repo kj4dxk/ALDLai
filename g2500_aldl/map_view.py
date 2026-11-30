@@ -7,9 +7,11 @@ from .map_colors import PALETTE,SCALES,cell_colors,contrast_text
 
 
 class MapView(tk.Frame):
-    def __init__(self,parent,store):
+    def __init__(self,parent,store,vehicle=None):
         super().__init__(parent,bg='#050909')
         self.store=store;self.metric='BLM'
+        vehicle=vehicle or {}
+        self.rpm_warning=4000 if str(vehicle.get('year'))=='1992' and 'g2500' in str(vehicle.get('model','')).lower() and str(vehicle.get('engine','')).startswith('5.7') else None
         controls=tk.Frame(self,bg='#202020');controls.pack(fill='x')
         self.buttons={}
         for metric in METRICS:
@@ -47,6 +49,7 @@ class MapView(tk.Frame):
             ('sample counts' if self.metric=='Samples' else 'averages')+
             (' (% fuel correction; nominal 0 %)' if trim else f' ({METRICS[self.metric][1]})')+
             ('\n'+explanation if explanation else '')+
+            ('\nRed line: 4,000 RPM Chevrolet truck tach warning reference; G-van maximum unverified.' if self.rpm_warning else '')+
             '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
@@ -76,4 +79,11 @@ class MapView(tk.Frame):
                 if entry:
                     text=(f'{value:+.1f}%' if value else '0.0%') if trim else str(value) if self.metric=='Samples' else f'{value:.3f}' if self.metric=='O2' else f'{value:.1f}'
                     c.create_text(x+cw/2,y+rh/2,text=text,fill=fg,font=('Consolas',13))
+        if self.rpm_warning is not None:
+            # RPM bins ascend downward; place the marker on the exact boundary,
+            # above all cell fills so updates cannot cover the warning line.
+            y=rh+(self.rpm_warning-RPM_BINS[0])/(RPM_BINS[1]-RPM_BINS[0])*rh
+            c.create_line(0,y,left+(len(MAP_BINS)-1)*cw,y,fill='#ff0000',width=6,tags='rpm-warning')
+            c.create_text(6,y-7,anchor='sw',text=f'{self.rpm_warning:,} RPM — Chevrolet tach warning reference',
+                          fill='#ff0000',font=('Segoe UI',12,'bold'),tags='rpm-warning')
         c.configure(scrollregion=(0,0,left+(len(MAP_BINS)-1)*cw,(len(RPM_BINS))*rh))
