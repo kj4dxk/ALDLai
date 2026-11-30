@@ -9,6 +9,17 @@ from g2500_aldl.maps import PAIR_AXES
 class MapLayoutTests(unittest.TestCase):
     def tearDown(self):gc.collect()
 
+    def test_single_sample_variation_is_gray_na(self):
+        root=tk.Tk();root.withdraw()
+        store=SimpleNamespace(view=lambda metric:(None,{'0,0':{'count':1,'sum':10,'mean':10,'m2':0}},{}))
+        try:
+            panel=MapPanel(root,store,'TPS_Variation');panel.refresh()
+            items={panel.canvas.itemcget(i,'text'):panel.canvas.itemcget(i,'fill')
+                   for i in panel.canvas.find_all() if panel.canvas.type(i)=='text'}
+            self.assertEqual(items['N/A'],'#aaaaaa')
+            self.assertEqual(items['n=1'],'#aaaaaa')
+        finally:root.destroy()
+
     def test_axes_legends_and_elapsed_time_boundaries(self):
         root=tk.Tk();root.geometry('480x700')
         store=SimpleNamespace(view=lambda metric:(None,{'0,0':{'count':2,'sum':20,'mean':10,'m2':8}},{}))

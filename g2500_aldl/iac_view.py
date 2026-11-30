@@ -19,7 +19,7 @@ class MapPanel(tk.Frame):
         if metric in TPS_AXES:
             variation=metric=='TPS_Variation'
             title='TPS Variation' if variation else 'Average TPS'
-            detail='TPS variation within each RPM/load cell: sample standard deviation for n ≥ 2; 0.0 at n=1 means no variation observed yet.' if variation else 'Average throttle position for moving, engine-running samples.'
+            detail='TPS variation within each RPM/load cell: sample standard deviation for n ≥ 2; N/A at n=1.' if variation else 'Average throttle position for moving, engine-running samples.'
             self.unit='percentage points' if variation else '%';self.summary='TPS standard deviation' if variation else 'Average TPS'
         if metric in ('O2','O2_TPS'):
             title='O2 vs RPM and MAP' if metric=='O2' else 'O2 vs RPM and TPS'
@@ -75,9 +75,10 @@ class MapPanel(tk.Frame):
             for col in range(len(columns)-1):
                 cell=f'{row},{col}';value=values.get(cell);updating=now-flashes.get(cell,float('-inf'))<1.1
                 bg,fg=cell_colors('IAC',value,updating,bounds=(low,high));x=left+col*cw
+                if cell in cells and value is None:fg='#aaaaaa'
                 c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
                 if cell in cells:
-                    text='—' if value is None else f'{value:.3f}' if self.unit=='V' else f'{value:.1f}'
+                    text='N/A' if value is None else f'{value:.3f}' if self.unit=='V' else f'{value:.1f}'
                     c.create_text(x+cw/2,y+18,text=text,fill=fg,font=('Consolas',12))
                     c.create_text(x+cw/2,y+37,text=f"n={cells[cell]['count']}",fill=fg,font=('Consolas',9))
         if self.rpm_warning and row_axis=='RPM' and rows[0]<self.rpm_warning<rows[-1]:

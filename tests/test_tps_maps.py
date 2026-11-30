@@ -18,7 +18,7 @@ class TPSMapTests(unittest.TestCase):
                     tps_percent=tps,speed_mph=speed,block_learn=128,integrator=128,oxygen_voltage=.5),0)
             try:
                 add(10)
-                self.assertEqual(cell_value('TPS_Variation',store.view('TPS_Variation')[1]['5,6']),0.0)
+                self.assertIsNone(cell_value('TPS_Variation',store.view('TPS_Variation')[1]['5,6']))
                 add(14);add(18);add(99,speed=0)
                 self.assertEqual(cell_value('TPS_Average',store.view('TPS_Average')[1]['5,6']),14)
                 self.assertEqual(cell_value('TPS_Variation',store.view('TPS_Variation')[1]['5,6']),4)
