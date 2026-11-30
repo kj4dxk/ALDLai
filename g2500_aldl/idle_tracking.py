@@ -1,5 +1,16 @@
-"""Display-only target tracking bands, not factory diagnostic limits."""
+"""Continuous target tracking colors, not factory diagnostic limits."""
 import math
+
+
+def tracking_error_color(error):
+    if not math.isfinite(error):return '#cccccc'
+    error=abs(error)
+    anchors=((0,(57,255,20)),(50,(255,255,0)),(100,(255,153,0)),(150,(255,48,48)))
+    for (low,a),(high,b) in zip(anchors,anchors[1:]):
+        if error<=high:
+            t=(error-low)/(high-low);t=t*t*(3-2*t)
+            return '#'+''.join(f'{round(x+(y-x)*t):02x}' for x,y in zip(a,b))
+    return '#ff3030'
 
 
 def target_rpm_color(snapshot):
@@ -13,8 +24,4 @@ def target_rpm_color(snapshot):
         idle=any(f.set and f.label.lower().replace('_',' ').strip() in ('idle','idle flag','idle condition') for f in snapshot.flags)
     if target is None or not math.isfinite(target) or target<=0 or not math.isfinite(rpm) or rpm<=0 or speed!=0 or not idle:
         return '#cccccc'
-    error=abs(rpm-target)
-    if error<=25:return '#39ff14'
-    if error<=50:return '#ffff00'
-    if error<=100:return '#ff9900'
-    return '#ff3030'
+    return tracking_error_color(rpm-target)

@@ -463,7 +463,8 @@ after reload. Each pane uses its own dynamic smooth color scale. Variation
 reflects the spread of observations, including mixed gears/conditions, and does
 not by itself establish hesitation. Maps > Samples remains the coverage map.
 
-The Idle Speed Target readings are colored by absolute actual-RPM error during
-stationary ECM-indicated idle: green <=25 RPM, yellow <=50, orange <=100, red
-above 100. These are display bands, not factory fault limits. Engine-off, moving
+The Idle Speed Target readings use a smooth color gradient based on absolute
+actual-RPM error during stationary ECM-indicated idle: green at 0 RPM error,
+yellow at 50, orange at 100, red at 150 and above. Smoothstep interpolation
+blends between those colors. These are display references, not factory fault limits. Engine-off, moving
 or non-idle readings are gray. Each historical cell uses its own sample state.
