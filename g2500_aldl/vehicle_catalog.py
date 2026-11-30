@@ -10,6 +10,7 @@ from .legacy import PROFILES
 
 REFERENCE=json.loads(Path(__file__).with_name('applicability.json').read_text())
 PARISIENNE_APPLICATION='Pontiac Parisienne Chevrolet 305 V8, four-barrel carburetor'
+C1500_APPLICATION='GMC C1500 2WD pickup, Chevrolet 350 (5.7L) TBI V8, 700R4 automatic (L05) (VIN: K) - A058'
 
 @dataclass(frozen=True)
 class Application:
@@ -24,7 +25,7 @@ def applications():
             for r in REFERENCE['applications']]
     # Existing, separately researched published definitions remain available.
     result += [Application('1992','5.7L','GMC G2500 Vandura TBI / 700R4 - A179','a179','16146299 / 16144288'),
-               Application('1991','5.7L','GMC C1500 2WD TBI / 700R4 - A058','a058','1227747 (provisional)')]
+               Application('1991','5.7L',C1500_APPLICATION,'a058','1227747 (provisional)')]
     original=next(a for a in result if a.year=='1985' and '(LG4)' in a.description)
     result.append(Application('1985','5.0L',PARISIENNE_APPLICATION,original.standard,original.ecu))
     result += [Application(year,'N/A',
@@ -111,9 +112,11 @@ def application_engine_note(application):
 def find_application(selection):
     """Accept older manual selections that stored engine as 'Not listed'."""
     engine=selection.get('engine')
+    description=selection.get('application')
+    if description=='GMC C1500 2WD TBI / 700R4 - A058':description=C1500_APPLICATION
     if selection.get('year') in ('Manual','Not listed') and engine=='Not listed':engine='N/A'
     return next((a for a in APPLICATIONS if a.year==selection.get('year') and a.engine==engine
-                 and a.description==selection.get('application') and a.standard==selection.get('data_standard')),None)
+                 and a.description==description and a.standard==selection.get('data_standard')),None)
 
 def application_notes(application):
     if application.standard.startswith('legacy_'):

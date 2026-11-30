@@ -1,5 +1,10 @@
 # Application engine descriptions
 
+The **1991 / 5.7L** named truck application is **GMC C1500 2WD pickup,
+Chevrolet 350 (5.7L) TBI V8, 700R4 automatic (L05) (VIN: K) - A058**.
+It retains the existing A058 decoder and provisional 1227747 ECM assignment.
+Existing TOML selections using its earlier short name remain recognized.
+
 The **1985 / 5.0L** chooser also includes **Pontiac Parisienne Chevrolet 305 V8,
 four-barrel carburetor**, a named alias of the existing LG4 / VIN H CLCC
 application. It uses the same decoder, wiring and logging behavior, and remains

@@ -6,6 +6,15 @@ from g2500_aldl.vehicle_catalog import (
 
 
 class ApplicationDescriptionsTests(unittest.TestCase):
+    def test_named_c1500_retains_old_saved_selection(self):
+        from g2500_aldl.vehicle_catalog import C1500_APPLICATION
+        a=next(a for a in APPLICATIONS if a.description==C1500_APPLICATION)
+        self.assertEqual((a.year,a.engine,a.standard),('1991','5.7L','a058'))
+        self.assertIn('700R4 automatic',application_label(a))
+        self.assertEqual(application_codes(a),('K','L05'))
+        self.assertEqual(find_application(dict(year='1991',engine='5.7L',
+            application='GMC C1500 2WD TBI / 700R4 - A058',data_standard='a058')),a)
+
     def test_parisienne_alias_reuses_existing_decoder(self):
         from g2500_aldl.vehicle_catalog import PARISIENNE_APPLICATION
         from g2500_aldl.wiring import connection_notice
