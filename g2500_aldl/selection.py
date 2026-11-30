@@ -131,6 +131,9 @@ def build_chooser(parent,path=None,on_save=None):
         if table.selection():
             a=visible[int(table.selection()[0])]
             engine_note.configure(text=application_label(a)+'\n'+application_engine_note(a))
+            from .wiring import connection_notice
+            baud=read_toml(path).get('transport',{}).get('baudrate',4800) if path.exists() else 4800
+            connection.set_wiring_notice(connection_notice(a,baud))
     table.bind('<<TreeviewSelect>>',show_engine_note)
     def open_notes():
         if not table.selection():return
@@ -153,6 +156,7 @@ def build_chooser(parent,path=None,on_save=None):
         preferred=next((i for i,a in enumerate(visible) if a.description==current.get('application')),None)
         if preferred is None:preferred=next((i for i,a in enumerate(visible) if 'G2500' in a.description),0)
         if visible:table.selection_set(str(preferred));table.see(str(preferred))
+        show_engine_note()
     def save():
         if not table.selection():return
         selected=visible[int(table.selection()[0])]

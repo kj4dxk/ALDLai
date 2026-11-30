@@ -20,6 +20,11 @@ def build_connection(parent,saved):
     from tkinter import ttk
     from .touch_ui import pixels,touch_list
     frame=ttk.Frame(parent)
+    notice=ttk.Label(frame,text='',font=('Segoe UI',10),foreground='#ff9d24',wraplength=850)
+    notice.pack(fill='x',pady=(4,8))
+    notice.bind('<Configure>',lambda event:notice.configure(wraplength=max(100,event.width)))
+    frame.set_wiring_notice=lambda text:notice.configure(text=text)
+    frame.wiring_notice=notice
     backend=saved.get('backend','ft232r_d2xx')
     selected={key:value for key,value in saved.items() if key.startswith('com_')}
     usb_serial=saved.get('serial_number','auto')
