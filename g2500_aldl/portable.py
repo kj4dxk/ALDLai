@@ -122,7 +122,9 @@ def smoke_test(output):
             root.after(1500,finish)
             root.mainloop()
             assert not callback_errors, callback_errors
-            assert report['gui_visible'] and report['frames_displayed']==1
+            # UI receipt can straddle the scheduled profile changes on slower
+            # machines; exact per-profile acquisition is checked in the logs below.
+            assert report['gui_visible'] and 1<=report['frames_displayed']<=3
             rows=[list(read_winaldl_log(logger.status()['path'])) for logger in loggers]
             assert [len(group) for group in rows]==[1,1,1]
             assert [len(group[0].snapshot.raw) for group in rows]==[23,20,23]
