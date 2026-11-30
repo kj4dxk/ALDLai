@@ -594,7 +594,11 @@ class VanDisplay:
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
                 mirror_nominal=not unused and row[0]=='flag' and nominal=='' and bool(self.history)
                 if mirror_nominal:nominal='1' if self.history[0][2][value_row] else '0'
-                if not unused and row[0]=='flag' and is_reference_pulse(row[2]):
+                if not unused and row[0]=='flag' and row[4:6]==('MWAF1',6) and 'rich' in row[2].lower():
+                    # The nominal oxygen-feedback state switches lean/rich.
+                    for fraction,on in ((0.35,False),(0.65,True)):
+                        self.draw_binary(nominal_start+nominal_width*fraction,yy+row_height/2,on,True,True,row_height)
+                elif not unused and row[0]=='flag' and is_reference_pulse(row[2]):
                     # Either sampled state is expected for the brief reference check.
                     radius=min(8,row_height*0.28)
                     cy=yy+row_height/2
