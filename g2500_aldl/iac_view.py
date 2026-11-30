@@ -1,17 +1,24 @@
-"""Side-by-side persistent IAC observations with independent smooth scales."""
+"""Shared side-by-side observation maps with independent smooth scales."""
 import tkinter as tk
 import time
-from .maps import IAC_AXES
+from .maps import IAC_AXES,TPS_AXES,PAIR_AXES,cell_value
 from .map_colors import displayed_range,cell_colors,smooth_color
 
 
-class IACPanel(tk.Frame):
-    def __init__(self,parent,store,metric):
+class MapPanel(tk.Frame):
+    def __init__(self,parent,store,metric,rpm_warning=None):
         super().__init__(parent,bg='#050909',highlightbackground='#004080',highlightthickness=1)
         self.store=store;self.metric=metric
+        self.rpm_warning=rpm_warning
         idle=metric=='IAC_Idle'
         title='Idle IAC vs Coolant Temperature' if idle else 'Return-to-Idle IAC'
         detail='Stationary ECM-indicated idle; columns distinguish transmission load.' if idle else 'Closed throttle for up to 30 seconds after release; columns are elapsed seconds.'
+        self.unit='steps';self.summary='Average IAC steps'
+        if metric in TPS_AXES:
+            variation=metric=='TPS_Variation'
+            title='TPS Variation' if variation else 'Average TPS'
+            detail='Sample standard deviation within each RPM/load cell; needs at least two samples.' if variation else 'Average throttle position for moving, engine-running samples.'
+            self.unit='percentage points' if variation else '%';self.summary='TPS standard deviation' if variation else 'Average TPS'
         self.heading=tk.Label(self,text=title,bg='#050909',fg='#ffffff',font=('Segoe UI',14,'bold'),wraplength=300)
         self.heading.pack(fill='x',padx=6,pady=6)
         self.info=tk.Label(self,text=detail,bg='#050909',fg='#cccccc',font=('Segoe UI',10),wraplength=300,justify='left')
@@ -29,10 +36,10 @@ class IACPanel(tk.Frame):
 
     def refresh(self):
         _,cells,flashes=self.store.view(self.metric)
-        rows,columns,row_axis,column_axis=IAC_AXES[self.metric]
-        values={cell:entry['sum']/entry['count'] for cell,entry in cells.items()}
+        rows,columns,row_axis,column_axis=PAIR_AXES[self.metric]
+        values={cell:cell_value(self.metric,entry) for cell,entry in cells.items()}
         low,high=displayed_range(values.values());total=sum(e['count'] for e in cells.values())
-        self.scale.configure(text=f'Average IAC steps · {total} samples\nAuto scale {low:.1f}–{high:.1f} steps')
+        self.scale.configure(text=f'{self.summary} · {total} samples\nAuto scale {low:.1f}–{high:.1f} {self.unit}')
         width=max(200,self.winfo_width()-16)
         self.heading.configure(wraplength=width);self.info.configure(wraplength=width)
         c=self.canvas;c.delete('all');left=78;cw=68;rh=48;top=70;now=time.monotonic()
@@ -41,7 +48,7 @@ class IACPanel(tk.Frame):
             c.create_rectangle(left+i*2,0,left+(i+1)*2,15,fill=smooth_color(i/149 if low!=high else .5),outline='')
         c.create_text(5,37,text=row_axis,anchor='w',fill='#ffffff',font=('Segoe UI',10))
         for col in range(len(columns)-1):
-            label=('P / N' if col==0 else 'Drive') if self.metric=='IAC_Idle' else f'{columns[col]}–{columns[col+1]} s'
+            label=('P / N' if col==0 else 'Drive') if self.metric=='IAC_Idle' else f'{columns[col]}–{columns[col+1]}' + (' s' if self.metric=='IAC_Return' else '')
             c.create_text(left+(col+.5)*cw,45,text=label,fill='#ffffff',font=('Segoe UI',10))
         for row in range(len(rows)-1):
             y=top+row*rh
@@ -50,17 +57,30 @@ class IACPanel(tk.Frame):
                 cell=f'{row},{col}';value=values.get(cell);updating=now-flashes.get(cell,float('-inf'))<1.1
                 bg,fg=cell_colors('IAC',value,updating,bounds=(low,high));x=left+col*cw
                 c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
-                if value is not None:c.create_text(x+cw/2,y+rh/2,text=f'{value:.1f}',fill=fg,font=('Consolas',12))
+                if cell in cells:
+                    c.create_text(x+cw/2,y+18,text='—' if value is None else f'{value:.1f}',fill=fg,font=('Consolas',12))
+                    c.create_text(x+cw/2,y+37,text=f"n={cells[cell]['count']}",fill=fg,font=('Consolas',9))
+        if self.rpm_warning and row_axis=='RPM' and rows[0]<self.rpm_warning<rows[-1]:
+            y=top+(self.rpm_warning-rows[0])/(rows[1]-rows[0])*rh
+            c.create_line(0,y,left+(len(columns)-1)*cw,y,fill='#ff0000',width=6)
         c.configure(scrollregion=(0,0,max(left+(len(columns)-1)*cw,left+300),top+(len(rows)-1)*rh))
 
 
-class IACView(tk.Frame):
-    def __init__(self,parent,store):
+class PairedMapView(tk.Frame):
+    def __init__(self,parent,store,metrics,rpm_warning=None):
         super().__init__(parent,bg='#050909')
         self.panels=[]
-        for metric in IAC_AXES:
-            panel=IACPanel(self,store,metric);panel.pack(side='left',fill='both',expand=True,padx=3)
+        for metric in metrics:
+            panel=MapPanel(self,store,metric,rpm_warning);panel.pack(side='left',fill='both',expand=True,padx=3)
             self.panels.append(panel)
 
     def refresh(self):
         for panel in self.panels:panel.refresh()
+
+
+class IACView(PairedMapView):
+    def __init__(self,parent,store):super().__init__(parent,store,IAC_AXES)
+
+
+class TPSView(PairedMapView):
+    def __init__(self,parent,store,rpm_warning=None):super().__init__(parent,store,TPS_AXES,rpm_warning)

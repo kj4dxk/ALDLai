@@ -14,7 +14,7 @@ class MapView(tk.Frame):
         self.rpm_warning=4000 if str(vehicle.get('year'))=='1992' and 'g2500' in str(vehicle.get('model','')).lower() and str(vehicle.get('engine','')).startswith('5.7') else None
         controls=tk.Frame(self,bg='#202020');controls.pack(fill='x')
         self.buttons={}
-        for metric in (*METRICS,'IAC'):
+        for metric in (*METRICS,'IAC','TPS'):
             button=tk.Button(controls,text=metric,command=lambda m=metric:self.choose(m),
                 bg='#333333',fg='#39ff14',activebackground='#39ff14',activeforeground='#050909',
                 font=('Segoe UI',14),padx=16,pady=14,relief='flat')
@@ -24,7 +24,7 @@ class MapView(tk.Frame):
         self.legend=tk.Canvas(self,height=58,bg='#050909',highlightthickness=0)
         self.legend.pack(fill='x',padx=8)
         area=tk.Frame(self,bg='#050909');area.pack(fill='both',expand=True)
-        self.area=area;self.iac_view=None
+        self.area=area;self.iac_view=None;self.tps_view=None
         self.canvas=tk.Canvas(area,bg='#050909',highlightthickness=0)
         ys=tk.Scrollbar(area,orient='vertical',command=self.canvas.yview,width=32)
         xs=tk.Scrollbar(area,orient='horizontal',command=self.canvas.xview,width=32)
@@ -39,17 +39,21 @@ class MapView(tk.Frame):
         self.metric=metric;self.refresh()
 
     def refresh(self):
-        if self.metric=='IAC':
+        if self.metric in ('IAC','TPS'):
             self.area.pack_forget();self.legend.pack_forget()
             context=self.store.context or (self.store.standard,0)
-            self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — IAC commanded position (steps), not measured valve position.\nBlank = no samples; inverted = updating. Return-to-idle learning starts after stationary idle establishes closed TPS; gaps and reconnects reset its timer.\n'+('' if context[0] in ('a179','a058') else 'IAC condition maps require the A179 or A058 decoder.'))
-            for name,button in self.buttons.items():button.configure(bg='#004080' if name=='IAC' else '#333333')
-            if self.iac_view is None:
-                from .iac_view import IACView
-                self.iac_view=IACView(self,self.store)
-            self.iac_view.pack(fill='both',expand=True);self.iac_view.refresh()
+            description=('IAC commanded position (steps), not measured valve position.\nBlank = no samples; inverted = updating. Return-to-idle learning starts after stationary idle establishes closed TPS; gaps and reconnects reset its timer.\n'+('' if context[0] in ('a179','a058') else 'IAC condition maps require the A179 or A058 decoder.')) if self.metric=='IAC' else 'RPM rows × MAP kPa columns; moving, engine-running samples.\nLeft: average TPS %. Right: TPS sample standard deviation (percentage points). Higher variation can reflect gear changes or mixed conditions, not necessarily hesitation.\nEach cell shows n, the sample count; variation needs n ≥ 2. Inverted = updating.'
+            self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — '+description,wraplength=max(250,self.winfo_width()-16))
+            for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
+            from .iac_view import IACView,TPSView
+            attr='iac_view' if self.metric=='IAC' else 'tps_view'
+            if getattr(self,attr) is None:setattr(self,attr,IACView(self,self.store) if self.metric=='IAC' else TPSView(self,self.store,self.rpm_warning))
+            for view in (self.iac_view,self.tps_view):
+                if view is not None:view.pack_forget()
+            view=getattr(self,attr);view.pack(fill='both',expand=True);view.refresh()
             return
-        if self.iac_view is not None:self.iac_view.pack_forget()
+        for view in (self.iac_view,self.tps_view):
+            if view is not None:view.pack_forget()
         if not self.area.winfo_manager():self.area.pack(fill='both',expand=True)
         if not self.legend.winfo_manager():self.legend.pack(fill='x',padx=8,before=self.area)
         key,cells,flashes=self.store.view(self.metric)

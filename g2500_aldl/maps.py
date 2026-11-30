@@ -17,6 +17,14 @@ IAC_AXES={
     'IAC_Idle':(tuple(range(40,241,10)),(0,1,2),'Coolant °F','Transmission'),
     'IAC_Return':(tuple(range(0,3001,250)),tuple(range(0,31,2)),'RPM','Seconds since throttle closed'),
 }
+TPS_AXES={metric:(RPM_BINS,MAP_BINS,'RPM','MAP kPa') for metric in ('TPS_Average','TPS_Variation')}
+PAIR_AXES={**IAC_AXES,**TPS_AXES}
+
+
+def cell_value(metric,entry):
+    if metric=='TPS_Variation':
+        return math.sqrt(max(0,entry['m2'])/(entry['count']-1)) if entry['count']>=2 else None
+    return entry['sum']/entry['count']
 
 
 class ObservedMaps:
@@ -46,10 +54,10 @@ class ObservedMaps:
 
     @staticmethod
     def validate(data):
-        if data['version']!=1 or data['metric'] not in (*METRICS,*IAC_AXES):raise ValueError('Unknown map format')
+        if data['version']!=1 or data['metric'] not in (*METRICS,*PAIR_AXES):raise ValueError('Unknown map format')
         if not re.fullmatch(r'[a-z0-9_]+',data['standard']) or type(data['prom_id']) is not int:raise ValueError('Invalid map identity')
-        if data['metric'] in IAC_AXES:
-            rows,columns,*_=IAC_AXES[data['metric']]
+        if data['metric'] in PAIR_AXES:
+            rows,columns,*_=PAIR_AXES[data['metric']]
             if data['row_bins']!=list(rows) or data['column_bins']!=list(columns):raise ValueError('Unsupported IAC axes')
         else:
             rows,columns=RPM_BINS,MAP_BINS
@@ -58,6 +66,7 @@ class ObservedMaps:
             r,c=map(int,cell.split(','))
             if not (0<=r<len(rows)-1 and 0<=c<len(columns)-1):raise ValueError('Invalid cell')
             if type(value['count']) is not int or value['count']<1 or not math.isfinite(value['sum']):raise ValueError('Invalid value')
+            if data['metric'] in TPS_AXES and (not math.isfinite(value['mean']) or not math.isfinite(value['m2']) or value['m2']<0):raise ValueError('Invalid TPS statistics')
 
     def observe(self,snapshot,received):
         rpm=snapshot.rpm;pressure=snapshot.map_kpa
@@ -78,6 +87,7 @@ class ObservedMaps:
                 entry['sum']+=value;entry['count']+=1
                 self.updated[(key,cell)]=received;self.dirty.add(key)
             self._observe_iac(snapshot,received,context)
+            self._observe_tps(snapshot,received,context)
         self.wake.set()
 
     def reset_transients(self):
@@ -111,6 +121,22 @@ class ObservedMaps:
             row_bins=list(rows),column_bins=list(columns),row_axis=row_axis,column_axis=column_axis,cells={}))
         entry=data['cells'].setdefault(cell,dict(sum=0,count=0));entry['sum']+=value;entry['count']+=1
         self.updated[(key,cell)]=received;self.dirty.add(key)
+
+    def _observe_tps(self,s,received,context):
+        value=getattr(s,'tps_percent',None)
+        if getattr(s,'speed_mph',0)<=0 or value is None or not math.isfinite(value):return
+        rows,columns=RPM_BINS,MAP_BINS
+        cell=f'{bisect.bisect_right(rows,s.rpm)-1},{bisect.bisect_right(columns,s.map_kpa)-1}'
+        for metric in TPS_AXES:
+            key=(*context,metric)
+            data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,
+                unit='%' if metric=='TPS_Average' else 'percentage points',row_bins=list(rows),column_bins=list(columns),
+                row_axis='RPM',column_axis='MAP kPa',cells={}))
+            entry=data['cells'].setdefault(cell,dict(sum=0,count=0,mean=0,m2=0))
+            entry['count']+=1;entry['sum']+=value
+            delta=value-entry['mean'];entry['mean']+=delta/entry['count']
+            entry['m2']+=delta*(value-entry['mean'])
+            self.updated[(key,cell)]=received;self.dirty.add(key)
 
     def view(self,metric):
         with self.lock:

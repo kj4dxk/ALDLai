@@ -85,3 +85,12 @@ open to closed throttle starts the timer. Reopening, engine stop, reconnects,
 and timing discontinuities/gaps over 4 seconds reset the return state. These
 are sampled observations, not exact subsecond throttle-release measurements.
 Each table has its own smooth dynamic color scale and update inversion.
+
+Maps > TPS shows two side-by-side maps with shared RPM rows (250 RPM bins)
+and MAP pressure columns (10 kPa bins). The left is average TPS (%); the right
+is TPS sample standard deviation in percentage points. Both include only moving,
+engine-running frames. Each cell shows its sample count n; n < 2 leaves standard
+deviation blank. Online Welford statistics persist with each map and resume
+after reload. Each pane uses its own dynamic smooth color scale. Variation
+reflects the spread of observations, including mixed gears/conditions, and does
+not by itself establish hesitation. Maps > Samples remains the coverage map.
