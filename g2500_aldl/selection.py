@@ -46,10 +46,31 @@ def save_selection(application,path=None,transport=None):
         if os.path.exists(temp):os.unlink(temp)
     return path
 
+def application_notes_file(application,directory):
+    """Export the former embedded notes beside the config, replacing atomically."""
+    introduction=('WinALDL applicability reference: https://winaldl.joby.se/aldldata.htm\n\n'
+        'The author says this is an incomplete list: different ECMs may share serial data, and one ECM can send different data in different applications. Confirm the installed ECM/PROM and application.\n\n'
+        'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
+        'All entries here are the original 160-baud WinALDL families, using FT232R D2XX or a compatible COM sampling cable. '
+        'Manual and Not listed provide the same ECU choices, with engine N/A.\n\n')
+    text=('Selected application: '+application.description+'\nECM / WinALDL family: '+application.ecu+
+          '\n\n'+application_notes(application)+'\n\n'+introduction)
+    directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
+    path=directory/'WinALDL-Application-and-Bit-Notes.txt'
+    if path.exists() and path.read_text(encoding='utf-8')==text:return path
+    fd,temporary=tempfile.mkstemp(prefix='.winaldl-notes-',suffix='.tmp',dir=directory)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8',newline='\n') as stream:
+            stream.write(text);stream.flush();os.fsync(stream.fileno())
+        os.replace(temporary,path)
+    finally:
+        if os.path.exists(temporary):os.unlink(temporary)
+    return path
+
+
 def build_chooser(parent,path=None,on_save=None):
-    import tkinter as tk
     from tkinter import ttk,messagebox
-    from .touch_ui import pixels,touch_list,touch_text,SaveButtonPulse
+    from .touch_ui import pixels,touch_list,SaveButtonPulse
     path=Path(path or default_config_path())
     current=read_toml(path).get('selection',{}) if path.exists() else {}
     window=parent
@@ -63,7 +84,7 @@ def build_chooser(parent,path=None,on_save=None):
     style.map('Treeview',background=[('selected','#004080')],foreground=[('selected','#ffffff')])
     frame=ttk.Frame(window,padding=24);frame.pack(fill='both',expand=True)
     frame.columnconfigure(0,weight=1)
-    frame.rowconfigure(2,weight=3,minsize=target*2);frame.rowconfigure(5,weight=1,minsize=target)
+    frame.rowconfigure(2,weight=1,minsize=target*2)
     ttk.Label(frame,text='Choose vehicle and data stream',font=('Segoe UI',15,'bold')).grid(row=0,column=0,sticky='w')
     ttk.Label(frame,text='Tap a year, engine, and application. Swipe or scroll any list. Confirm the installed ECM/PROM.',wraplength=1100,font=('Segoe UI',12)).grid(row=1,column=0,sticky='ew',pady=(4,12))
     controls=ttk.Frame(frame);controls.grid(row=2,column=0,sticky='nsew',pady=12)
@@ -89,22 +110,7 @@ def build_chooser(parent,path=None,on_save=None):
     from .connection_ui import build_connection
     connection=build_connection(frame,read_toml(path).get('transport',{}) if path.exists() else {})
     connection.grid(row=3,column=0,sticky='ew',pady=(0,8))
-    ttk.Label(frame,text='WinALDL application and bit notes · swipe to read',font=('Segoe UI',12)).grid(row=4,column=0,sticky='w',pady=(0,8))
-    notes_frame=ttk.Frame(frame);notes_frame.grid(row=5,column=0,sticky='nsew')
-    notes=tk.Text(notes_frame,height=2,wrap='word',font=('Segoe UI',12),relief='flat',bg='#2b2b2b',fg='#ffffff',padx=12,pady=12)
-    notes_scroll=ttk.Scrollbar(notes_frame,command=notes.yview)
     style.configure('Vertical.TScrollbar',width=pixels(window,48),arrowsize=pixels(window,48))
-    notes_scroll.pack(side='right',fill='y');notes.configure(yscrollcommand=notes_scroll.set)
-    notes.pack(side='left',fill='both',expand=True)
-    touch_text(notes)
-    introduction=('WinALDL applicability reference: https://winaldl.joby.se/aldldata.htm\n\n'
-        'The author says this is an incomplete list: different ECMs may share serial data, and one ECM can send different data in different applications. Confirm the installed ECM/PROM and application.\n\n'
-        'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
-        'All entries here are the original 160-baud WinALDL families, using FT232R D2XX or a compatible COM sampling cable. '
-        '“Manual” and “Not listed” provide the same ECU choices, with engine N/A.\n\n')
-    link=ttk.Label(frame,text='Open WinALDL supported ECM types',foreground='#60cdff',cursor='hand2',font=('Segoe UI',12),padding=(12,pixels(window,16)))
-    link.grid(row=6,column=0,sticky='w')
-    link.bind('<Button-1>',lambda e:__import__('webbrowser').open('https://winaldl.joby.se/aldldata.htm'))
     visible=[]
     def label_choices(*_):
         import tkinter.font as tkfont
@@ -118,11 +124,12 @@ def build_chooser(parent,path=None,on_save=None):
             if table.exists(str(i)):
                 interpretation='WinALDL 1.10a' if a.standard.startswith('legacy_') else a.standard.upper()
                 table.item(str(i),values=(fit(a.description)+'\n'+fit(a.ecu+' · '+interpretation),))
-    def show_notes(*_):
-        selected=visible[int(table.selection()[0])] if table.selection() else None
-        notes.configure(state='normal');notes.delete('1.0','end')
-        notes.insert('1.0',('Selected application: '+selected.description+'\nECM / WinALDL family: '+selected.ecu+'\n\n'+application_notes(selected)+'\n\n' if selected else '')+introduction)
-        notes.configure(state='disabled');notes.yview_moveto(0)
+    def open_notes():
+        if not table.selection():return
+        try:os.startfile(str(application_notes_file(visible[int(table.selection()[0])],path.parent)))
+        except (OSError,UnicodeError) as exc:messagebox.showerror('Unable to open notes',str(exc),parent=window)
+    notes_button=ttk.Button(frame,text='Open WinALDL application and bit notes',command=open_notes)
+    notes_button.grid(row=4,column=0,sticky='w',pady=(4,8))
     def refresh(*_):
         nonlocal engine
         engines=sorted({a.engine for a in APPLICATIONS if a.year==year})
@@ -138,7 +145,6 @@ def build_chooser(parent,path=None,on_save=None):
         preferred=next((i for i,a in enumerate(visible) if a.description==current.get('application')),None)
         if preferred is None:preferred=next((i for i,a in enumerate(visible) if 'G2500' in a.description),0)
         if visible:table.selection_set(str(preferred));table.see(str(preferred))
-        show_notes()
     def save():
         if not table.selection():return
         selected=visible[int(table.selection()[0])]
@@ -148,7 +154,7 @@ def build_chooser(parent,path=None,on_save=None):
         except (OSError,ValueError) as exc:
             messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
         pulse.stop()
-    buttons=ttk.Frame(frame);buttons.grid(row=7,column=0,sticky='ew',pady=(8,0))
+    buttons=ttk.Frame(frame);buttons.grid(row=5,column=0,sticky='ew',pady=(8,0))
     save_button=ttk.Button(buttons,text='Save and connect',command=save)
     save_button.pack(side='right',pady=4)
     pulse=SaveButtonPulse(save_button)
@@ -160,11 +166,11 @@ def build_chooser(parent,path=None,on_save=None):
         elif kind=='engine' and value!=engine:engine=value;refresh()
     year_list.bind('<<TreeviewSelect>>',lambda event:selected(year_list,'year'))
     engine_list.bind('<<TreeviewSelect>>',lambda event:selected(engine_list,'engine'))
-    table.bind('<<TreeviewSelect>>',show_notes)
     table.bind('<Configure>',label_choices)
     refresh()
     frame.year_list=year_list;frame.engine_list=engine_list;frame.ecu_list=table
     frame.save_button=save_button;frame.save_pulse=pulse
+    frame.notes_button=notes_button
     frame.connection=connection
     return frame
 

@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2322
+
+- Remove the embedded WinALDL application/bit-notes area from Config. Keep a button that opens the selected ECU notes as a TXT in the Windows default app.
+- Generate WinALDL-Application-and-Bit-Notes.txt beside the EXE/settings, retaining reference content and source link. Replace atomically and preserve the existing file on write failure.
+- Give the freed space to the vehicle chooser; keep Save at bottom right. 154 tests completed; five capture-dependent checks skipped.
+
 ## 2026.11.29.2319
 
 - Hide the adapter-list scrollbar when every row fits. Show it automatically when hot-plug changes or resizing cause vertical overflow.

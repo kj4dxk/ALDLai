@@ -6,6 +6,36 @@ from g2500_aldl.selection import build_chooser
 from g2500_aldl.touch_ui import pixels
 
 class TouchChooserTests(unittest.TestCase):
+    def test_notes_open_as_text_in_default_app_without_embedded_area(self):
+        from unittest.mock import patch
+        from g2500_aldl.selection import application_notes_file
+        from g2500_aldl.vehicle_catalog import APPLICATIONS,application_notes
+        root=tk.Tk();root.geometry('1200x950')
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                frame=build_chooser(root,Path(directory)/'config.toml');root.update()
+                def descendants(widget):
+                    for child in widget.winfo_children():yield child;yield from descendants(child)
+                self.assertFalse(any(w.winfo_class()=='Text' for w in descendants(frame)))
+                with patch('g2500_aldl.selection.os.startfile') as opened:
+                    frame.notes_button.invoke()
+                    path=Path(opened.call_args.args[0])
+                    self.assertEqual(path.parent,Path(directory))
+                    self.assertEqual(path.suffix,'.txt')
+                    contents=path.read_text(encoding='utf-8')
+                    self.assertIn('G2500 Vandura',contents)
+                    self.assertIn('https://winaldl.joby.se/aldldata.htm',contents)
+                application=next(a for a in APPLICATIONS if a.year=='Manual')
+                application_notes_file(application,directory)
+                self.assertIn(application_notes(application),path.read_text(encoding='utf-8'))
+                before=path.read_bytes()
+                other=next(a for a in APPLICATIONS if a.standard=='a179')
+                with patch('g2500_aldl.selection.os.replace',side_effect=OSError('locked')):
+                    with self.assertRaises(OSError):application_notes_file(other,directory)
+                self.assertEqual(path.read_bytes(),before)
+                self.assertFalse(list(Path(directory).glob('.winaldl-notes-*.tmp')))
+        finally:root.destroy()
+
     def test_manual_and_unlisted_show_na_engine_and_identical_ecus(self):
         root=tk.Tk();root.geometry('1200x950')
         try:

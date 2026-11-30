@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.2319**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.29.2322**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
 in the always-visible list and **Save and connect**. The list refreshes every
@@ -20,15 +20,16 @@ visible. [Connection behavior and validation](docs/Connections.md).
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
-application/ECU choices in the right pane, including the original website's
-application and bit notes. **Save and connect** remembers the selection in
+application/ECU choices in the right pane. **Open WinALDL application and bit notes**
+opens the selected ECU's notes as a text file in the default Windows app.
+**Save and connect** remembers the selection in
 `config.toml beside the EXE`. Moving, renaming, or deleting that file brings
 setup back on the next launch. [Decoder coverage and validation](docs/WinALDL-Profiles.md).
 The small square hamburger button at the top collapses the sidebar to icons;
 click it again to expand. Hover an icon for its name. The current page stays open.
 **Config is first in the sidebar.** Year, engine, and application/ECU are
 always-visible, directly tappable lists, with no dropdowns. Rows and controls use
-48-DIP touch targets scaled for display DPI. Swipe lists or notes to scroll;
+48-DIP touch targets scaled for display DPI. Swipe lists to scroll;
 swiping a choice list does not select another item. Changing year updates the
 available engines and ECUs immediately.
 **Save and connect** pulses while Config is open and returns to Dashboard after
