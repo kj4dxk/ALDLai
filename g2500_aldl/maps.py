@@ -10,6 +10,7 @@ import threading
 import time
 from collections import deque
 from .recent_average import RecentAverages,weighted_value
+from .intake import IntakeTracker,MODEL_VERSION,MODEL
 
 RPM_BINS=tuple(range(0,5001,250))
 MAP_BINS=tuple(range(0,111,10))
@@ -21,7 +22,8 @@ IAC_AXES={
 }
 TPS_AXES={metric:(RPM_BINS,MAP_BINS,'RPM','MAP kPa') for metric in ('TPS_Average','TPS_Variation')}
 O2_AXES={'O2_TPS':(RPM_BINS,tuple(range(0,101,5)),'RPM','TPS %')}
-PAIR_AXES={**IAC_AXES,**TPS_AXES,**O2_AXES}
+INTAKE_AXES={metric:(tuple(range(1000,5001,250)),tuple(range(20,101,5)),'RPM','TPS travel % (estimated)') for metric in ('Intake_Depression','Intake_Residual')}
+PAIR_AXES={**IAC_AXES,**TPS_AXES,**O2_AXES,**INTAKE_AXES}
 
 
 def cell_value(metric,entry):
@@ -60,6 +62,7 @@ class ObservedMaps:
     def validate(data):
         if data['version']!=1 or data['metric'] not in (*METRICS,*PAIR_AXES):raise ValueError('Unknown map format')
         if not re.fullmatch(r'[a-z0-9_]+',data['standard']) or type(data['prom_id']) is not int:raise ValueError('Invalid map identity')
+        if data['metric'] in INTAKE_AXES and (data.get('model_version')!=MODEL_VERSION or data.get('model')!=MODEL):raise ValueError('Unsupported intake-model version or parameters')
         if data['metric'] in PAIR_AXES:
             rows,columns,*_=PAIR_AXES[data['metric']]
             if data['row_bins']!=list(rows) or data['column_bins']!=list(columns):raise ValueError('Unsupported IAC axes')
@@ -76,10 +79,11 @@ class ObservedMaps:
                     raise ValueError('Invalid recent statistics')
 
     def observe(self,snapshot,received):
+        self.observe_intake(snapshot,received)
         rpm=snapshot.rpm;pressure=snapshot.map_kpa
         if rpm is None or pressure is None or not math.isfinite(rpm) or not math.isfinite(pressure):return
         if not (0<rpm<RPM_BINS[-1] and 0<=pressure<MAP_BINS[-1]):
-            self.reset_transients();return
+            self.reset_transients(reset_intake=False);return
         context=(snapshot.data_standard,int(snapshot.prom_id or 0))
         cell=f'{bisect.bisect_right(RPM_BINS,rpm)-1},{bisect.bisect_right(MAP_BINS,pressure)-1}'
         with self.lock:
@@ -103,9 +107,31 @@ class ObservedMaps:
                 self._pair_add(context,'O2_TPS',rpm,min(tps,math.nextafter(100,0)),oxygen,received)
         self.wake.set()
 
-    def reset_transients(self):
+    def reset_transients(self,reset_intake=True):
         self.recent=RecentAverages()
         self._reset_iac()
+        if reset_intake:self.intake=IntakeTracker()
+
+    def begin_intake_session(self,source='live'):
+        with self.lock:self.intake=IntakeTracker(source)
+
+    def observe_intake(self,snapshot,received):
+        with self.lock:
+            point=self.intake.feed(snapshot,received)
+            if point is None:return False
+            context=(snapshot.data_standard,int(snapshot.prom_id or 0));self.context=context
+            for metric in INTAKE_AXES:
+                cell=self._pair_add(context,metric,point['rpm'],point['tps'],point[metric],received)
+                key=(*context,metric);data=self.tables[key]
+                data.update(model_version=MODEL_VERSION,model=dict(MODEL),qualification='2.6s quiet; per-session engine-off reference')
+                data['last_reference']=dict(point['reference'])
+                data['cells'][cell]['reference']=dict(point['reference'])
+            self.wake.set();return True
+
+    def intake_status(self):
+        with self.lock:
+            return dict(reason=self.intake.reason,accepted=self.intake.accepted,
+                reference=dict(self.intake.reference) if self.intake.reference else None,source=self.intake.source)
 
     def _reset_iac(self):
         self.iac_context=None;self.iac_last=None;self.closed_tps=None
@@ -150,10 +176,11 @@ class ObservedMaps:
         if not (rows[0]<=row_value<rows[-1] and columns[0]<=column_value<columns[-1]):return
         cell=f'{bisect.bisect_right(rows,row_value)-1},{bisect.bisect_right(columns,column_value)-1}'
         key=(*context,metric)
-        data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='V' if metric in O2_AXES else 'steps',
+        data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='kPa' if metric in INTAKE_AXES else 'V' if metric in O2_AXES else 'steps',
             row_bins=list(rows),column_bins=list(columns),row_axis=row_axis,column_axis=column_axis,cells={}))
         data['cells'][cell]=self.recent.add(key,cell,value,received)
         self.updated[(key,cell)]=received;self.dirty.add(key)
+        return cell
 
     def _observe_tps(self,s,received,context):
         value=getattr(s,'tps_percent',None)

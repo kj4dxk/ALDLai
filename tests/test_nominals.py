@@ -36,6 +36,7 @@ class NominalTests(unittest.TestCase):
         self.assertTrue(is_reference_pulse('Distributor Reference Pulse Occurred'))
         self.assertFalse(is_reference_pulse('Mixture Control Solenoid'))
 
+    @patch.object(VanDisplay,'work_area',new=lambda self:(0,0,3000,1200))
     def test_every_family_renders_nominal_on_both_pages(self):
         root=tk.Tk();root.withdraw()
         with tempfile.TemporaryDirectory() as folder:

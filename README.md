@@ -20,6 +20,11 @@ saved COM assignment and available hardware ID. A disconnected selection stays
 visible. [Connection behavior and validation](docs/Connections.md).
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
+**Maps → Intake** adds side-by-side intake depression and model-residual maps
+for the G2500 A179/PROM 5861. They use per-session engine-off references and
+two-interval settling gates; missing references leave cells blank. The residual
+is an assumed-model comparison, not a factory fault threshold.
+[Model, settling rules and backfill](docs/Intake-Maps.md).
 An optional **VIN** field narrows Year, Engine, and Application / ECU choices
 offline; **Clear VIN** restores the full catalog. VIN engine codes have
 application-specific descriptions, with named 1985 Pontiac Parisienne 305

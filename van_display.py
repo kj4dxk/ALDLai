@@ -1103,7 +1103,9 @@ def main():
         from g2500_aldl.selection import selection_required
         from g2500_aldl.configuration import migrate_legacy_configuration
         migrate_legacy_configuration()
-        VanDisplay(root,setup_only=selection_required())
+        ui=VanDisplay(root,setup_only=selection_required())
+        if '--intake' in sys.argv and not ui.setup_only:
+            ui.show_maps();ui.pages['Maps'].choose('Intake')
         root.mainloop()
     except Exception as exc:
         messagebox.showerror('ALDLai startup',f'Unable to open ALDLai:\n{exc}\n\nCheck config.toml beside the EXE and folder permissions.',parent=root)

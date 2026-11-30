@@ -2,7 +2,7 @@
 import tkinter as tk
 import tkinter.font as tkfont
 import time
-from .maps import IAC_AXES,TPS_AXES,PAIR_AXES,RPM_BINS,MAP_BINS,cell_value
+from .maps import IAC_AXES,TPS_AXES,INTAKE_AXES,PAIR_AXES,RPM_BINS,MAP_BINS,cell_value
 from .map_colors import displayed_range,cell_colors
 from .map_legend import draw_legend
 
@@ -25,6 +25,12 @@ class MapPanel(tk.Frame):
             title='O2 vs RPM and MAP' if metric=='O2' else 'O2 vs RPM and TPS'
             detail='Average oxygen-sensor voltage; running-engine samples, including open loop.'
             self.unit='V';self.summary='Average O2 voltage'
+        if metric in INTAKE_AXES:
+            residual=metric=='Intake_Residual'
+            title='Model Residual' if residual else 'Intake Depression'
+            detail=('Measured MAP minus assumed 5.7L throttle/pumping reference. Negative = more vacuum than model; not a fault threshold.' if residual else
+                    'Measured MAP minus this session’s stable engine-off pressure. Negative = total intake loss; partial-throttle vacuum is intentional.')
+            self.unit='kPa';self.summary='MAP − model' if residual else 'MAP − engine-off reference'
         self.heading=tk.Label(self,text=title,bg='#050909',fg='#ffffff',font=('Segoe UI',14,'bold'),wraplength=300)
         self.heading.pack(fill='x',padx=6,pady=6)
         self.info=tk.Label(self,text=detail,bg='#050909',fg='#cccccc',font=('Segoe UI',10),wraplength=300,justify='left')
@@ -78,7 +84,7 @@ class MapPanel(tk.Frame):
                 if cell in cells and value is None:fg='#aaaaaa'
                 c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
                 if cell in cells:
-                    text='N/A' if value is None else f'{value:.3f}' if self.unit=='V' else f'{value:.1f}'
+                    text='N/A' if value is None else f'{value:+.1f}' if self.unit=='kPa' else f'{value:.3f}' if self.unit=='V' else f'{value:.1f}'
                     c.create_text(x+cw/2,y+18,text=text,fill=fg,font=('Consolas',12))
                     c.create_text(x+cw/2,y+37,text=f"n={cells[cell]['count']}",fill=fg,font=('Consolas',9))
         if self.rpm_warning and row_axis=='RPM' and rows[0]<self.rpm_warning<rows[-1]:
@@ -109,3 +115,7 @@ class TPSView(PairedMapView):
 
 class O2View(PairedMapView):
     def __init__(self,parent,store,rpm_warning=None):super().__init__(parent,store,('O2','O2_TPS'),rpm_warning)
+
+
+class IntakeView(PairedMapView):
+    def __init__(self,parent,store,rpm_warning=None):super().__init__(parent,store,INTAKE_AXES,rpm_warning)

@@ -2,6 +2,7 @@ import gc,math,tempfile,unittest
 from pathlib import Path
 from types import SimpleNamespace
 import tkinter as tk
+from unittest.mock import patch
 from g2500_aldl.gauges import readings,draw,GAUGES
 from g2500_aldl.decoder import DecoderConfig,decode_frame
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration
@@ -17,6 +18,7 @@ class GaugeTests(unittest.TestCase):
         self.assertIsNone(readings(SimpleNamespace(sensors={'RPM':math.nan}))['RPM'])
         self.assertTrue(all(v is None for v in readings(None).values()))
 
+    @patch.object(VanDisplay,'work_area',new=lambda self:(0,0,3000,1200))
     def test_navigation_numeric_insets_and_resize(self):
         root=tk.Tk();root.withdraw()
         with tempfile.TemporaryDirectory() as folder:

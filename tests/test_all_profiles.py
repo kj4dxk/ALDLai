@@ -120,6 +120,7 @@ class AllProfilesTests(unittest.TestCase):
             self.assertFalse(selection_required(path))
             self.assertEqual(AppConfig.load(path).vehicle['engine'],'N/A')
 
+    @patch.object(VanDisplay,'work_area',new=lambda self:(0,0,3000,1200))
     def test_real_tk_paints_all_families_and_config_restarts_cleanly(self):
         import tkinter as tk,threading,time
         from van_display import ReferencePulseAverage

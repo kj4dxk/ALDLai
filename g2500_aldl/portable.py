@@ -104,6 +104,10 @@ def smoke_test(output):
                 assert [p.metric for p in ui.pages['Maps'].o2_view.panels]==['O2','O2_TPS']
                 assert all(len(p.legend.find_withtag('legend-value'))==5 for p in ui.pages['Maps'].o2_view.panels)
                 report['o2_maps']=True
+                ui.pages['Maps'].buttons['Intake'].invoke();root.update_idletasks();ui.paint()
+                assert [p.metric for p in ui.pages['Maps'].intake_view.panels]==['Intake_Depression','Intake_Residual']
+                assert all(p.unit=='kPa' for p in ui.pages['Maps'].intake_view.panels)
+                report['intake_maps']=True
                 ui.configure_vehicle()
                 from .connections import available_ports
                 assert isinstance(available_ports(),tuple)
