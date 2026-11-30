@@ -111,9 +111,8 @@ class AppConfig:
         auto=transport.get('auto_profile',True)
         if type(auto) is not bool:raise ValueError('auto_profile must be true or false')
         if selection:=data.get('selection'):
-            from .vehicle_catalog import APPLICATIONS
-            match=next((a for a in APPLICATIONS if a.year==selection.get('year') and a.engine==selection.get('engine')
-                        and a.description==selection.get('application') and a.standard==selection.get('data_standard')),None)
+            from .vehicle_catalog import find_application
+            match=find_application(selection)
             if match is None:raise ValueError('Unknown saved vehicle selection; open Config to choose again')
             selected=DecoderConfig(selected.tps_min_voltage,selected.tps_max_voltage,match.standard)
             if 'G2500 Vandura' in match.description or 'GMC C1500 2WD' in match.description:

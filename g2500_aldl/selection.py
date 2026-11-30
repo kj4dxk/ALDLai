@@ -2,15 +2,13 @@
 import json,os,re,tempfile
 from pathlib import Path
 from .configuration import default_config_path,ensure_user_configuration,read_toml
-from .vehicle_catalog import APPLICATIONS,application_notes
+from .vehicle_catalog import APPLICATIONS,application_notes,find_application
 
 def selection_required(path=None):
     path=Path(path or default_config_path())
     if not path.exists():return True
     data=read_toml(path);s=data.get('selection',{})
-    return s.get('location')!=str(path.resolve()) or not any(
-        s.get('year')==a.year and s.get('engine')==a.engine and
-        s.get('application')==a.description and s.get('data_standard')==a.standard for a in APPLICATIONS)
+    return s.get('location')!=str(path.resolve()) or find_application(s) is None
 
 def save_selection(application,path=None,transport=None):
     if application not in APPLICATIONS:raise ValueError('Unknown vehicle application')
@@ -103,7 +101,7 @@ def build_chooser(parent,path=None,on_save=None):
         'The author says this is an incomplete list: different ECMs may share serial data, and one ECM can send different data in different applications. Confirm the installed ECM/PROM and application.\n\n'
         'TBI / PFI streams: ALDL pin E. Carburetor / CLCC streams: ALDL pin D. '
         'All entries here are the original 160-baud WinALDL families, using FT232R D2XX or a compatible COM sampling cable. '
-        '“Not listed” provides manual access to every original ECU option.\n\n')
+        '“Manual” and “Not listed” provide the same ECU choices, with engine N/A.\n\n')
     link=ttk.Label(frame,text='Open WinALDL supported ECM types',foreground='#60cdff',cursor='hand2',font=('Segoe UI',12),padding=(12,pixels(window,16)))
     link.grid(row=6,column=0,sticky='w')
     link.bind('<Button-1>',lambda e:__import__('webbrowser').open('https://winaldl.joby.se/aldldata.htm'))

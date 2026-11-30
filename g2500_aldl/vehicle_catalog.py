@@ -24,12 +24,20 @@ def applications():
     # Existing, separately researched published definitions remain available.
     result += [Application('1992','5.7L','GMC G2500 Vandura TBI / 700R4 - A179','a179','16146299 / 16144288'),
                Application('1991','5.7L','GMC C1500 2WD TBI / 700R4 - A058','a058','1227747 (provisional)')]
-    result += [Application('Not listed','Not listed',
+    result += [Application(year,'N/A',
                 'Holden Commodore VN / VP - confirm installed ECM' if p['index']==4 else 'Manual ECM selection - '+p['name'],
-                f"legacy_{p['index']}",p['name']) for p in PROFILES]
+                f"legacy_{p['index']}",p['name']) for year in ('Manual','Not listed') for p in PROFILES]
     return tuple(result)
 
 APPLICATIONS=applications()
+
+
+def find_application(selection):
+    """Accept older manual selections that stored engine as 'Not listed'."""
+    engine=selection.get('engine')
+    if selection.get('year') in ('Manual','Not listed') and engine=='Not listed':engine='N/A'
+    return next((a for a in APPLICATIONS if a.year==selection.get('year') and a.engine==engine
+                 and a.description==selection.get('application') and a.standard==selection.get('data_standard')),None)
 
 def application_notes(application):
     if application.standard.startswith('legacy_'):

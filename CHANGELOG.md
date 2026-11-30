@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2313
+
+- Add Manual to the year chooser with the same ECU options as Not listed. Both use engine N/A.
+- Preserve compatibility with earlier saved Not listed engine selections.
+- Verify both chooser paths and configuration round trips. 150 tests completed; five capture-dependent checks skipped.
+
 ## 2026.11.29.2312
 
 - Merge direct FT232R USB and Windows COM paths into one refreshing adapter list. Select the desired connection by its row; remove backend switch buttons.

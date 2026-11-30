@@ -6,6 +6,21 @@ from g2500_aldl.selection import build_chooser
 from g2500_aldl.touch_ui import pixels
 
 class TouchChooserTests(unittest.TestCase):
+    def test_manual_and_unlisted_show_na_engine_and_identical_ecus(self):
+        root=tk.Tk();root.geometry('1200x950')
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                frame=build_chooser(root,Path(directory)/'config.toml');root.update()
+                choices=[]
+                for year in ('Manual','Not listed'):
+                    frame.year_list.selection_set(year)
+                    frame.year_list.event_generate('<<TreeviewSelect>>');root.update()
+                    self.assertEqual(frame.engine_list.get_children(),('N/A',))
+                    self.assertEqual(frame.engine_list.selection(),('N/A',))
+                    choices.append([frame.ecu_list.item(i,'values') for i in frame.ecu_list.get_children()])
+                self.assertEqual(choices[0],choices[1])
+        finally:root.destroy()
+
     def test_save_pulse_stops_on_success_and_survives_save_error(self):
         from unittest.mock import patch
         root=tk.Tk();root.geometry('1200x950')

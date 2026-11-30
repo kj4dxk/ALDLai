@@ -104,6 +104,22 @@ class AllProfilesTests(unittest.TestCase):
                          {a.standard for a in APPLICATIONS if a.year=='Not listed'})
         self.assertTrue(all(application_notes(a) for a in APPLICATIONS))
 
+    def test_manual_alias_and_older_saved_engine_label(self):
+        manual={(a.engine,a.description,a.standard,a.ecu) for a in APPLICATIONS if a.year=='Manual'}
+        unlisted={(a.engine,a.description,a.standard,a.ecu) for a in APPLICATIONS if a.year=='Not listed'}
+        self.assertEqual(manual,unlisted)
+        self.assertEqual({a[0] for a in manual},{'N/A'})
+        with tempfile.TemporaryDirectory() as directory:
+            path=ensure_user_configuration(Path(directory)/'config.toml')
+            for year in ('Manual','Not listed'):
+                application=next(a for a in APPLICATIONS if a.year==year)
+                save_selection(application,path)
+                self.assertEqual(AppConfig.load(path).vehicle['engine'],'N/A')
+                self.assertFalse(selection_required(path))
+            path.write_text(path.read_text().replace('engine = "N/A"','engine = "Not listed"'))
+            self.assertFalse(selection_required(path))
+            self.assertEqual(AppConfig.load(path).vehicle['engine'],'N/A')
+
     def test_real_tk_paints_all_families_and_config_restarts_cleanly(self):
         import tkinter as tk,threading,time
         from van_display import ReferencePulseAverage
