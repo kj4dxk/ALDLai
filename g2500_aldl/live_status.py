@@ -12,6 +12,8 @@ def missing_ftdi_status(devices=(),selected_serial=None):
     if present:
         identities=', '.join(d.serial_number or 'busy / identity unavailable' for d in present)
         return f'SELECTED FT232R {selected_serial or "adapter"} UNAVAILABLE | FT232R USB present: {identities} | choose the cable in Config | '+detail
+    if any(d.opened and not d.serial_number for d in devices):
+        return 'FTDI USB BUSY / IDENTITY HIDDEN | close other cable applications | '+detail
     return 'FT232R USB MISSING | '+detail
 
 def live_status(connection, connected, last_frame, now, rpm=None, recorded=False):

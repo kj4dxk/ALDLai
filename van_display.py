@@ -259,9 +259,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
                             if not ports:raise OSError('NO COM PORTS — connect the serial adapter')
                             if resolve_port(settings,ports).device!=chosen.device:raise OSError('COM assignment changed; reopening selected adapter')
                         else:
-                            devices=D2XXAPI().list_devices()
-                            if not any(d.device_type==5 and d.serial_number==pinned_serial for d in devices):
-                                raise OSError(missing_ftdi_status(devices,pinned_serial))
+                            reader.verify_connected()
                         checked=time.monotonic()
                     for event in reader.read_events():
                         if stop.is_set():

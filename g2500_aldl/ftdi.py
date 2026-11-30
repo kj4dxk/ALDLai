@@ -91,6 +91,12 @@ class D2XXAPI:
     def close(self,handle):
         self._call('FT_Close',handle)
 
+    def device_info(self,handle):
+        typ=ctypes.c_uint32();ident=ctypes.c_uint32()
+        serial=ctypes.create_string_buffer(16);description=ctypes.create_string_buffer(64)
+        self._call('FT_GetDeviceInfo',handle,ctypes.byref(typ),ctypes.byref(ident),serial,description,None)
+        return FTDIDevice(-1,1,typ.value,ident.value,0,serial.value.decode('ascii'),description.value.decode('ascii',errors='replace'))
+
     def configure(self,handle,config):
         self._call('FT_SetBitMode',handle,0,0) # Normal UART, not bit-bang.
         self._call('FT_SetBaudRate',handle,config.baudrate)
@@ -158,6 +164,14 @@ class D2XXReader:
         data=self.api.read(self._handle,1024)
         if raw_output is not None:raw_output.write(data)
         return self.decoder.feed(data)
+
+    def verify_connected(self):
+        """Check our own handle; enumeration may hide identities of open cables."""
+        if self._handle is None:raise D2XXError('FT232R handle is closed')
+        info=self.api.device_info(self._handle)
+        if info.device_type!=5 or info.serial_number!=self.config.serial_number:
+            raise D2XXError('Open FT232R handle identity no longer matches the selected cable')
+        return info
 
 def select_ftdi_device(devices,serial_number=None):
     """Never silently choose between multiple USB devices or bypass a busy device."""

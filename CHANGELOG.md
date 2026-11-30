@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2308
+
+- Verify an open FT232R through FT_GetDeviceInfo on its own handle. Windows enumeration can hide the serial/type of an already-open device; this must not trigger a false unplug.
+- Explain hidden/busy identities in Config and disconnected status.
+- Hardware check: open FT04J5EK through D2XX at 4800 and confirm its identity after the periodic-check interval. 147 unit tests completed, five local-capture tests skipped.
+
 ## 2026.11.29.2306
 
 - Distinguish a missing selected FT232R identity from another FT232R being present.

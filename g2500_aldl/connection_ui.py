@@ -7,7 +7,7 @@ def inventory(stop,updates):
     while not stop.is_set():
         try:ports,error=available_ports(),''
         except Exception as exc:ports,error=(),f'Unable to list COM ports: {exc}'
-        try:devices,usb_error=tuple(d for d in D2XXAPI().list_devices() if d.device_type==5),''
+        try:devices,usb_error=tuple(D2XXAPI().list_devices()),''
         except Exception as exc:devices,usb_error=(),f'Unable to list FT232R USB devices: {exc}'
         result=(ports,error,devices,usb_error)
         # Keep only the newest inventory, including while Config is hidden.
@@ -24,7 +24,7 @@ def build_connection(parent,saved):
     backend=saved.get('backend','ft232r_d2xx')
     selected={key:value for key,value in saved.items() if key.startswith('com_')}
     usb_serial=saved.get('serial_number','auto')
-    ports={};usb_devices={};updating=False;timer=None;port_error='';usb_error=''
+    ports={};usb_devices={};updating=False;timer=None;port_error='';usb_error='';usb_identity_hidden=False
     controls=ttk.Frame(frame);controls.pack(fill='x')
     buttons={}
     def choose(value):
@@ -79,7 +79,7 @@ def build_connection(parent,saved):
                 chosen='__auto__' if usb_serial=='auto' else 'usb:'+usb_serial
                 desired={'__auto__':('Auto','Use exactly one FT232R; pin its identity for this run')}
                 desired.update({key:(d.serial_number,d.description+(' · busy' if d.opened else ' · available')) for key,d in usb_devices.items()})
-                if chosen not in desired:desired[chosen]=(usb_serial,'Selected cable missing · tap the plugged-in cable to replace')
+                if chosen not in desired:desired[chosen]=(usb_serial,'Identity hidden while FTDI is open · selected serial retained' if usb_identity_hidden else 'Selected cable missing · tap the plugged-in cable to replace')
             for key in tree.get_children():
                 if key not in desired:tree.delete(key)
             for position,(key,values) in enumerate(desired.items()):
@@ -89,8 +89,9 @@ def build_connection(parent,saved):
             if chosen and tree.exists(chosen) and tree.selection()!=(chosen,):tree.selection_set(chosen)
         finally:updating=False
     def render(items,error='',devices=(),device_error=''):
-        nonlocal ports,usb_devices,port_error,usb_error
+        nonlocal ports,usb_devices,port_error,usb_error,usb_identity_hidden
         ports={p.device:p for p in items};port_error=error;usb_error=device_error
+        usb_identity_hidden=any(d.opened and not d.serial_number for d in devices)
         usb_devices={'usb:'+d.serial_number:d for d in devices if d.device_type==5 and d.serial_number}
         choose(backend)
     def poll():

@@ -57,6 +57,7 @@ class LiveStatusTests(unittest.TestCase):
             def __enter__(self):return self
             def __exit__(self,*args):pass
             def read_events(self):return []  # Driver does not raise on unplug.
+            def verify_connected(self):raise OSError('FT232R USB MISSING | NO COM PORTS')
         with TemporaryDirectory() as directory:
             cfg=replace(AppConfig.load(ensure_user_configuration(Path(directory)/'config.toml')),serial_number='TEST')
             with patch('van_display.D2XXAPI') as api,patch('van_display.D2XXReader',Reader),patch('van_display.time.monotonic',side_effect=itertools.count(0,3)),patch('g2500_aldl.connections.available_ports',return_value=()),patch.object(stop,'wait',side_effect=retry):

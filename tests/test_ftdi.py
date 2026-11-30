@@ -13,8 +13,17 @@ class FakeAPI:
     def read(self,handle,limit):
         result=self.data[:limit];self.data=self.data[limit:];return result
     def close(self,handle):self.calls.append(('close',handle))
+    def device_info(self,handle):return DEVICE
 
 class FT232RTests(unittest.TestCase):
+    def test_open_handle_identity_works_when_enumeration_hides_open_device(self):
+        api=FakeAPI()
+        with D2XXReader(D2XXConfig(DEVICE.serial_number),api) as reader:
+            api.devices=[FTDIDevice(0,1,3,0,0,'','')]
+            self.assertEqual(reader.verify_connected().serial_number,DEVICE.serial_number)
+            def disconnected(handle):raise D2XXError('FT_GetDeviceInfo failed: disconnected')
+            api.device_info=disconnected
+            with self.assertRaisesRegex(D2XXError,'disconnected'):reader.verify_connected()
     @unittest.skipUnless((Path(__file__).parents[1]/'captures/ftdi_direct_20261128_probe.uart').exists(), 'USB recording is local-only')
     def test_actual_usb_capture_replays_identically(self):
         root=Path(__file__).parents[1]
