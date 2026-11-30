@@ -380,6 +380,15 @@ class VanDisplay:
         self.footer.configure(cursor='hand2')
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
+        self.connection_notice=tk.Frame(self.content,bg='#202020',padx=10,pady=6)
+        self.connect_button=tk.Button(self.connection_notice,text='Connect',command=self.connect_available,
+            bg='#3b3b3b',fg=GREEN,activebackground='#484848',activeforeground=GREEN,
+            relief='flat',font=('Segoe UI',12),padx=18,pady=pixels(root,14),takefocus=True)
+        self.connect_button.pack(side='right',padx=(10,0))
+        self.connection_notice_text=tk.Label(self.connection_notice,bg='#202020',fg=O2_RICH,
+            font=('Segoe UI',11),anchor='w',justify='left',wraplength=500)
+        self.connection_notice_text.pack(side='left',fill='both',expand=True)
+        self.connection_offer=None;self.offer_seen=None;self.offer_checking=False
         self.dashboard=tk.Frame(self.view_host,bg=BACKGROUND);self.dashboard.pack(fill='both',expand=True)
         self.pages={'Dashboard':self.dashboard,'Focused':self.dashboard,'Gauges':self.dashboard};self.config_view=None
         self.log_refresh=0;self.log_path=None
@@ -390,6 +399,7 @@ class VanDisplay:
         self.show_page('Dashboard')
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
+        self.adapter_stop=threading.Event();self.adapter_updates=queue.Queue(maxsize=1)
         self.messages = queue.Queue()
         self.status = 'Starting '+self.settings.connection_label+' connection...'
         self.recorded_history = None
@@ -416,6 +426,9 @@ class VanDisplay:
         threading.Thread(target=restore_history,args=(log_directory or application_directory(),self.settings.decoder,self.messages),daemon=True).start()
         self.worker = threading.Thread(target=self.stop.wait,daemon=True) if self.offline else threading.Thread(target=receive, args=(self.stop,self.messages,self.logger,self.mqtt,self.settings,self.maps), daemon=True)
         self.worker.start()
+        if not self.offline:
+            from g2500_aldl.connection_ui import inventory
+            threading.Thread(target=inventory,args=(self.adapter_stop,self.adapter_updates),daemon=True,name='Reconnect inventory').start()
         self.canvas.bind('<Configure>', lambda event: self.paint())
         self.root.protocol('WM_DELETE_WINDOW', self.close)
         self.poll_timer=self.root.after(100,self.poll)
@@ -757,6 +770,20 @@ class VanDisplay:
             elif kind=='recorded':
                 self.restore_recorded(value)
             elif kind=='status':self.status=value
+            elif kind=='connect_candidate':
+                self.offer_checking=False
+                if value is not None and not self.link_connected:
+                    try:
+                        from g2500_aldl.configuration import read_toml,default_config_path
+                        from g2500_aldl.vehicle_catalog import find_application
+                        from g2500_aldl.selection import save_selection
+                        application=find_application(read_toml(default_config_path()).get('selection',{}))
+                        if application is None:raise ValueError('Choose the vehicle in Config before connecting')
+                        save_selection(application,transport=value.transport)
+                        self.apply_vehicle(application)
+                        return
+                    except (OSError,ValueError) as exc:messagebox.showerror('Unable to connect',str(exc),parent=self.root)
+                self.connection_offer=None;self.connection_notice.pack_forget()
             elif kind=='frame':
                 self.link_connected=True
                 timestamp,snapshot,received=value
@@ -779,8 +806,34 @@ class VanDisplay:
                 self.frame_times.append(received)
                 self.last_frame=received;self.frame_count+=1
                 self.status=f'LIVE  |  {"AUTO " if self.settings.auto_profile else ""}{self.settings.decoder.display_name} / {len(snapshot.raw)} bytes  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
+        try:self.update_connection_offer(*self.adapter_updates.get_nowait())
+        except queue.Empty:pass
+        if self.link_connected or (self.offer_seen is not None and time.monotonic()-self.offer_seen>3.5):
+            self.connection_offer=None;self.connection_notice.pack_forget()
         self.paint()
         self.poll_timer=self.root.after(250,self.poll)
+
+    def update_connection_offer(self,ports,error='',devices=(),device_error=''):
+        from g2500_aldl.connection_offer import replacement_offer
+        self.offer_seen=time.monotonic()
+        self.connection_offer=None if self.link_connected or self.closing or self.setup_only or error or device_error else replacement_offer(self.settings,ports,devices)
+        if self.connection_offer is None:self.connection_notice.pack_forget();return
+        self.connection_notice_text.configure(text='Selected adapter unavailable · '+self.connection_offer.label+' available',
+            wraplength=max(150,self.content.winfo_width()-150))
+        self.connect_button.configure(state='disabled' if self.offer_checking else 'normal')
+        if not self.connection_notice.winfo_manager():self.connection_notice.pack(side='top',fill='x',before=self.view_host)
+
+    def connect_available(self):
+        if self.connection_offer is None or self.offer_checking or self.closing or self.link_connected:return
+        expected=self.connection_offer;self.offer_checking=True;self.connect_button.configure(state='disabled')
+        settings=self.settings;messages=self.messages;stop=self.stop
+        def check():
+            from g2500_aldl.connections import available_ports
+            from g2500_aldl.connection_offer import replacement_offer
+            try:actual=replacement_offer(settings,available_ports(),D2XXAPI().list_devices())
+            except Exception:actual=None
+            if not stop.is_set():messages.put(('connect_candidate',actual if actual==expected else None))
+        threading.Thread(target=check,daemon=True,name='Validate replacement cable').start()
 
     def restore_recorded(self,saved):
         # A slow disk read must never replace live data already received.
@@ -853,6 +906,7 @@ class VanDisplay:
         if self.closing:return
         if getattr(self,'poll_timer',None):self.root.after_cancel(self.poll_timer)
         self.closing=True;self.stop.set();self.status='Disconnecting adapter...';self.paint()
+        self.adapter_stop.set()
         if self.mqtt is not None: self.mqtt.request_close()
         self.await_close()
 

@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2318
+
+- Offer Connect beside the missing-adapter status when exactly one replacement physical adapter is clear. Prefer the current connection method for FT232R USB/COM aliases.
+- Require a click, revalidate inventory, persist the selected connection and restart gracefully without changing the vehicle. Hide ambiguous/busy offers and remove the notice when connected.
+- Validate selection, duplicate paths, disappearance before click, persistence and vehicle preservation. 152 tests completed; five capture-dependent checks skipped.
+
 ## 2026.11.29.2313
 
 - Add Manual to the year chooser with the same ECU options as Not listed. Both use engine N/A.
