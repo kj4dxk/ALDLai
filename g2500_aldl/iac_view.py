@@ -1,5 +1,6 @@
 """Shared side-by-side observation maps with independent smooth scales."""
 import tkinter as tk
+import tkinter.font as tkfont
 import time
 from .maps import IAC_AXES,TPS_AXES,PAIR_AXES,cell_value
 from .map_colors import displayed_range,cell_colors,smooth_color
@@ -42,17 +43,24 @@ class MapPanel(tk.Frame):
         self.scale.configure(text=f'{self.summary} · {total} samples\nAuto scale {low:.1f}–{high:.1f} {self.unit}')
         width=max(200,self.winfo_width()-16)
         self.heading.configure(wraplength=width);self.info.configure(wraplength=width)
-        c=self.canvas;c.delete('all');left=78;cw=68;rh=48;top=70;now=time.monotonic()
+        self.scale.configure(wraplength=width)
+        row_labels=[f'{rows[row]}–{rows[row+1]}' for row in range(len(rows)-1)]
+        column_labels=[('P / N' if col==0 else 'Drive') if self.metric=='IAC_Idle' else
+                       f'{columns[col]}s' if self.metric=='IAC_Return' else f'{columns[col]}–{columns[col+1]}'
+                       for col in range(len(columns)-1)]
+        axis_font=tkfont.Font(font=('Segoe UI',10))
+        left=max(78,max(axis_font.measure(label) for label in [row_axis,*row_labels])+16)
+        cw=max(68,max(axis_font.measure(label) for label in column_labels)+16)
+        c=self.canvas;c.delete('all');rh=48;top=70;now=time.monotonic()
         # Use the same smooth weather curve as the other maps.
         for i in range(150):
             c.create_rectangle(left+i*2,0,left+(i+1)*2,15,fill=smooth_color(i/149 if low!=high else .5),outline='')
         c.create_text(5,37,text=row_axis,anchor='w',fill='#ffffff',font=('Segoe UI',10))
-        for col in range(len(columns)-1):
-            label=('P / N' if col==0 else 'Drive') if self.metric=='IAC_Idle' else f'{columns[col]}–{columns[col+1]}' + (' s' if self.metric=='IAC_Return' else '')
+        for col,label in enumerate(column_labels):
             c.create_text(left+(col+.5)*cw,45,text=label,fill='#ffffff',font=('Segoe UI',10))
         for row in range(len(rows)-1):
             y=top+row*rh
-            c.create_text(4,y+rh/2,text=f'{rows[row]}–{rows[row+1]}',anchor='w',fill='#ffffff',font=('Segoe UI',10))
+            c.create_text(4,y+rh/2,text=row_labels[row],anchor='w',fill='#ffffff',font=('Segoe UI',10))
             for col in range(len(columns)-1):
                 cell=f'{row},{col}';value=values.get(cell);updating=now-flashes.get(cell,float('-inf'))<1.1
                 bg,fg=cell_colors('IAC',value,updating,bounds=(low,high));x=left+col*cw
