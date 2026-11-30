@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026.11.29.2338
+
+- Public standalone release combining the recent dashboard, mapping and adapter updates.
+- Smooth coolant, fuel-correction and voltage colors; per-sample knock increments; mirrored binary nominals and dimmed stale readings on Dashboard and Focused.
+- Recent map averages use a 15-second exponential window with a three-second half-life; untouched cells remain saved, new visits replace old estimates. Steady-idle IAC waits for settling; return-to-idle events remain separate.
+- Paired TPS, IAC and O2 maps, readable five-value legends and corrected axes.
+- Unified USB/COM adapter selection, explicit replacement Connect shortcut, reliable FT232R handle checks and automatic reconnect. Manual/Not listed years use engine N/A.
+- Save at bottom right; navigation cancels unsaved choices. Open WinALDL notes in the default text-file app. Update portable instructions to match.
+- Validation: 154 tests completed, five capture-dependent checks skipped; standalone EXE smoke test required before publishing.
+
 ## 2026.11.29.2322
 
 - Remove the embedded WinALDL application/bit-notes area from Config. Keep a button that opens the selected ECU notes as a TXT in the Windows default app.

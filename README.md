@@ -6,10 +6,11 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.2322**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.29.2338**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
-In **Config**, tap **FT232R direct USB** or **Windows COM port**, then tap a port
-in the always-visible list and **Save and connect**. The list refreshes every
+In **Config**, tap the desired adapter row in the combined USB/COM list, then
+**Save and connect** at bottom right. An FTDI cable can appear once for direct
+USB/D2XX and once for its Windows COM connection. The list refreshes every
 second as adapters are plugged in or removed; it never opens ports to identify
 them. Both backends reconnect automatically with interruptible 1–5 second
 retry delays. USB COM adapters with unique serial numbers are matched by USB

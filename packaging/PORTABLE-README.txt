@@ -9,8 +9,8 @@ Connect a compatible FT232R ALDL cable. Its FTDI Windows USB driver is required;
 Windows normally obtains it automatically. If the driver is missing, use the
 official driver from https://ftdichip.com/drivers/d2xx-drivers/ . The EXE does not
 install drivers or change Windows COM configuration. Config also supports
-compatible WinALDL sampling cables through Windows COM: tap Windows COM port,
-tap the adapter in the automatically refreshed list, then Save and connect.
+compatible WinALDL sampling cables through Windows COM. Select the desired
+connection row in the combined USB/COM adapter list, then Save and connect.
 Both direct FTDI and COM automatically reconnect after cable/driver errors.
 USB COM serial identity follows the adapter when its COM number changes.
 
@@ -19,7 +19,8 @@ Choose year, engine size, and the matching vehicle application / ECU. The
 three lists are always visible: tap to select; swipe or scroll to browse.
 There are no dropdowns. Rows and navigation controls use DPI-scaled 48-DIP touch
 targets. Config is the first navigation item. The hamburger button collapses it.
-The website's application list and bit notes are shown below the choices. Confirm
+An Open WinALDL application and bit notes button opens the selected ECU notes
+as a TXT beside the EXE, using the Windows default text-file app. Confirm
 your installed ECM/PROM: year and engine alone do not uniquely identify a stream.
 Save and connect stores the choice in config.toml beside the EXE. Setup only
 appears again if that file is moved, renamed, or deleted, or Config is clicked.
@@ -27,8 +28,12 @@ All 14 original WinALDL 1.10a families are implemented; the separately researche
 A179 G2500 and A058 C1500 interpretations remain available. G2500 is preselected.
 The saved selection takes precedence over active_profile and disables the old
 two-family automatic guess. Frame length alone cannot distinguish all families.
-One FT232R is selected automatically. Multiple cables require an explicit USB
-serial in config.toml. Existing transport and MQTT settings are preserved.
+Manual and Not listed years expose the same ECU list with engine N/A. Leaving
+Config discards unsaved edits; Save and connect is at bottom right. Select USB
+or COM by choosing its adapter row; there is no separate connection switch.
+The adapter scrollbar appears only when rows overflow. When the selected cable
+is missing and exactly one replacement is clear, an explicit Connect shortcut
+offers it; nothing switches without a click. Existing MQTT settings are preserved.
 Changing ECU closes the previous log and USB handle, then reconnects using the
 new selection. Dashboard, Config, Specification, and Clear Faults switch the
 right-pane content; logging continues while browsing configuration and help.
