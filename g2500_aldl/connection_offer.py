@@ -1,5 +1,5 @@
 """An explicit reconnect offer when exactly one replacement cable is clear."""
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 from .connections import resolve_port
 
 
@@ -7,6 +7,21 @@ from .connections import resolve_port
 class ConnectionOffer:
     label: str
     transport: dict
+
+
+def offer_available(settings,offer,ports,devices):
+    """Validate an explicitly chosen, previously offered adapter by identity.
+
+    A later ambiguous inventory must not silently choose a different adapter.
+    Additional adapters do not invalidate the user's click on this named one.
+    """
+    if offer.transport['backend']=='ft232r_d2xx':
+        return any(d.device_type==5 and not d.opened and
+                   d.serial_number==offer.transport['serial_number'] for d in devices)
+    try:
+        resolve_port(replace(settings,**offer.transport),ports)
+        return True
+    except (OSError,ValueError):return False
 
 
 def replacement_offer(settings,ports,devices):

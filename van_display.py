@@ -777,13 +777,16 @@ class VanDisplay:
                         from g2500_aldl.configuration import read_toml,default_config_path
                         from g2500_aldl.vehicle_catalog import find_application
                         from g2500_aldl.selection import save_selection
-                        application=find_application(read_toml(default_config_path()).get('selection',{}))
+                        selection=read_toml(default_config_path()).get('selection',{})
+                        application=find_application(selection)
                         if application is None:raise ValueError('Choose the vehicle in Config before connecting')
-                        save_selection(application,transport=value.transport)
+                        save_selection(application,transport=value.transport,vin=selection.get('vin',''))
                         self.apply_vehicle(application)
                         return
                     except (OSError,ValueError) as exc:messagebox.showerror('Unable to connect',str(exc),parent=self.root)
-                self.connection_offer=None;self.connection_notice.pack_forget()
+                if self.connection_offer is not None:
+                    self.connection_notice_text.configure(text=self.connection_offer.label+' · Could not verify adapter; retry Connect or choose an adapter in Config.')
+                    self.connect_button.configure(state='normal')
             elif kind=='frame':
                 self.link_connected=True
                 timestamp,snapshot,received=value
@@ -808,7 +811,7 @@ class VanDisplay:
                 self.status=f'LIVE  |  {"AUTO " if self.settings.auto_profile else ""}{self.settings.decoder.display_name} / {len(snapshot.raw)} bytes  |  PROM {snapshot.prom_id}  |  {snapshot.rpm} RPM'
         try:self.update_connection_offer(*self.adapter_updates.get_nowait())
         except queue.Empty:pass
-        if self.link_connected or (self.offer_seen is not None and time.monotonic()-self.offer_seen>3.5):
+        if self.link_connected:
             self.connection_offer=None;self.connection_notice.pack_forget()
         self.paint()
         self.poll_timer=self.root.after(250,self.poll)
@@ -816,9 +819,16 @@ class VanDisplay:
     def update_connection_offer(self,ports,error='',devices=(),device_error=''):
         from g2500_aldl.connection_offer import replacement_offer
         self.offer_seen=time.monotonic()
-        self.connection_offer=None if self.link_connected or self.closing or self.setup_only or error or device_error else replacement_offer(self.settings,ports,devices)
+        if self.link_connected or self.closing or self.setup_only:
+            self.connection_offer=None
+        else:
+            candidate=None if error or device_error else replacement_offer(self.settings,ports,devices)
+            # Keep the named choice through uncertain enumeration. A newly
+            # clear replacement can update it; gaps must not remove a target
+            # while the user is reaching for it. Every click rechecks identity.
+            if candidate is not None:self.connection_offer=candidate
         if self.connection_offer is None:self.connection_notice.pack_forget();return
-        self.connection_notice_text.configure(text='Selected adapter unavailable · '+self.connection_offer.label+' available',
+        self.connection_notice_text.configure(text='Connect to '+self.connection_offer.label+' · Availability checked when clicked',
             wraplength=max(150,self.content.winfo_width()-150))
         self.connect_button.configure(state='disabled' if self.offer_checking else 'normal')
         if not self.connection_notice.winfo_manager():self.connection_notice.pack(side='top',fill='x',before=self.view_host)
@@ -829,10 +839,10 @@ class VanDisplay:
         settings=self.settings;messages=self.messages;stop=self.stop
         def check():
             from g2500_aldl.connections import available_ports
-            from g2500_aldl.connection_offer import replacement_offer
-            try:actual=replacement_offer(settings,available_ports(),D2XXAPI().list_devices())
-            except Exception:actual=None
-            if not stop.is_set():messages.put(('connect_candidate',actual if actual==expected else None))
+            from g2500_aldl.connection_offer import offer_available
+            try:available=offer_available(settings,expected,available_ports(),D2XXAPI().list_devices())
+            except Exception:available=False
+            if not stop.is_set():messages.put(('connect_candidate',expected if available else None))
         threading.Thread(target=check,daemon=True,name='Validate replacement cable').start()
 
     def restore_recorded(self,saved):

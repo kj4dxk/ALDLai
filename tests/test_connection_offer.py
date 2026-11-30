@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from dataclasses import replace
 from unittest.mock import patch
-from g2500_aldl.connection_offer import replacement_offer
+from g2500_aldl.connection_offer import replacement_offer,offer_available
 from g2500_aldl.connections import Port
 from g2500_aldl.ftdi import FTDIDevice
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration,read_toml
@@ -53,6 +53,19 @@ class ConnectionOfferTests(unittest.TestCase):
                 self.assertEqual(ui.connect_button.cget('text'),'Connect')
                 self.assertEqual(ui.connection_notice.winfo_manager(),'pack')
                 self.assertEqual(path.read_bytes(),before)
+                # Keep the target through slow/missing/ambiguous inventory,
+                # including beyond the old 3.5-second expiry.
+                expected=ui.connection_offer
+                ui.offer_seen=time.monotonic()-60;ui.poll();root.update()
+                self.assertEqual(ui.connection_notice.winfo_manager(),'pack')
+                ui.update_connection_offer([],error='Transient enumeration failure');root.update()
+                self.assertEqual(ui.connection_offer,expected)
+                ui.update_connection_offer([],devices=[FTDIDevice(0,1,3,0,0,'','')]);root.update()
+                self.assertEqual(ui.connection_offer,expected)
+                self.assertEqual(ui.connection_notice.winfo_manager(),'pack')
+                self.assertTrue(offer_available(settings,expected,[],[cable(),cable('SECOND')]))
+                self.assertFalse(offer_available(settings,expected,[],[cable('SECOND')]))
+                self.assertFalse(offer_available(settings,expected,[],[cable(opened=True)]))
                 # A changed/unplugged candidate is not saved when clicked.
                 with patch('van_display.D2XXAPI') as api,patch('g2500_aldl.connections.available_ports',return_value=[]):
                     api.return_value.list_devices.return_value=[]
@@ -60,6 +73,8 @@ class ConnectionOfferTests(unittest.TestCase):
                     deadline=time.monotonic()+2
                     while ui.offer_checking and time.monotonic()<deadline:root.update();time.sleep(.01)
                 self.assertEqual(path.read_bytes(),before)
+                self.assertEqual(ui.connection_notice.winfo_manager(),'pack')
+                self.assertEqual(ui.connect_button.cget('state'),'normal')
                 ui.update_connection_offer([],devices=[cable()]);root.update()
                 with patch('van_display.D2XXAPI') as api,patch('g2500_aldl.connections.available_ports',return_value=[]),patch('g2500_aldl.configuration.default_config_path',return_value=path),patch('g2500_aldl.selection.default_config_path',return_value=path),patch.object(ui,'apply_vehicle') as apply:
                     api.return_value.list_devices.return_value=[cable()]
