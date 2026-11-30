@@ -24,7 +24,9 @@ PAIR_AXES={**IAC_AXES,**TPS_AXES,**O2_AXES}
 
 def cell_value(metric,entry):
     if metric=='TPS_Variation':
-        return math.sqrt(max(0,entry['m2'])/(entry['count']-1)) if entry['count']>=2 else None
+        # Display convention: one observation has no observed variation yet.
+        # Keep n visible; this is not an estimate of population stability.
+        return math.sqrt(max(0,entry['m2'])/(entry['count']-1)) if entry['count']>=2 else 0.0
     return entry['sum']/entry['count']
 
 

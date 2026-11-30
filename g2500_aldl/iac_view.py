@@ -19,7 +19,7 @@ class MapPanel(tk.Frame):
         if metric in TPS_AXES:
             variation=metric=='TPS_Variation'
             title='TPS Variation' if variation else 'Average TPS'
-            detail='Sample standard deviation within each RPM/load cell; needs at least two samples.' if variation else 'Average throttle position for moving, engine-running samples.'
+            detail='TPS variation within each RPM/load cell: sample standard deviation for n ≥ 2; 0.0 at n=1 means no variation observed yet.' if variation else 'Average throttle position for moving, engine-running samples.'
             self.unit='percentage points' if variation else '%';self.summary='TPS standard deviation' if variation else 'Average TPS'
         if metric in ('O2','O2_TPS'):
             title='O2 vs RPM and MAP' if metric=='O2' else 'O2 vs RPM and TPS'
