@@ -122,6 +122,16 @@ def group_voltage_rows(rows):
     return result
 
 
+def group_rpm_rows(rows):
+    rpm=next((r for r in rows if r[0]=='data' and r[1]=='RPM'),None)
+    targets=[r for r in rows if r[0]=='data' and r[2]=='Idle Speed Target']
+    if rpm is None or not targets:return rows
+    result=[r for r in rows if r not in targets]
+    position=result.index(rpm)+1
+    result[position:position]=targets
+    return result
+
+
 class ReferencePulseAverage:
     """Sample-count percentage over an elapsed-time window, not a pulse rate."""
     def __init__(self):
@@ -481,7 +491,7 @@ class VanDisplay:
             for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
                 short=f'{reg.split(" (")[0]} b{bit}'
                 rows.append(('flag',short,full_label(label),len(p['sensors'])+i,reg,bit))
-            return group_voltage_rows(rows)
+            return group_rpm_rows(group_voltage_rows(rows))
         rows=[('section','FAULT CODES'), ('dtc','DTC',''),
               ('section','DECODED SENSOR DATA')]
         # Keep source indices explicit so display ordering never changes decoding
@@ -502,7 +512,7 @@ class VanDisplay:
             rows.append(('flag',f'{register} b{bit}',full_label(full),len(SENSORS)+i,register,bit))
             if (register,bit)==('MW2',2):
                 rows.append(('derived','MW2 b2 60s','Reference Pulse Set - Last 60 Seconds',-1))
-        return group_voltage_rows(rows)
+        return group_rpm_rows(group_voltage_rows(rows))
 
     def paint(self):
         if getattr(self,'active_page','Dashboard')=='Maps':
