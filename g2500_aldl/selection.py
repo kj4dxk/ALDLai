@@ -21,7 +21,7 @@ def save_selection(application,path=None,transport=None):
     # An explicit ECU choice must not be replaced by the old two-profile guess.
     original=re.sub(r'(?m)^(\s*auto_profile\s*=\s*)(?:true|false)',r'\g<1>false',original)
     if transport is not None:
-        allowed={'backend','com_port','com_serial','com_vid','com_pid','com_interface','com_hwid'}
+        allowed={'backend','serial_number','com_port','com_serial','com_vid','com_pid','com_interface','com_hwid'}
         if set(transport)-allowed:raise ValueError('Unknown connection setting')
         def update(match):
             block=match[0].rstrip()+'\n'

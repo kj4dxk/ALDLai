@@ -1,6 +1,6 @@
 """Live transport/engine status, independent of recorded dashboard values."""
 
-def missing_ftdi_status():
+def missing_ftdi_status(devices=(),selected_serial=None):
     # D2XX does not need a COM port; inventory is informational, never a fallback.
     from .connections import available_ports
     try:
@@ -8,6 +8,10 @@ def missing_ftdi_status():
         detail='NO COM PORTS' if not ports else 'COM ports: '+', '.join(p.device for p in ports)
     except Exception:
         detail='COM inventory unavailable'
+    present=[d for d in devices if d.device_type==5]
+    if present:
+        identities=', '.join(d.serial_number or 'busy / identity unavailable' for d in present)
+        return f'SELECTED FT232R {selected_serial or "adapter"} UNAVAILABLE | FT232R USB present: {identities} | choose the cable in Config | '+detail
     return 'FT232R USB MISSING | '+detail
 
 def live_status(connection, connected, last_frame, now, rpm=None, recorded=False):

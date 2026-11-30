@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2306
+
+- Distinguish a missing selected FT232R identity from another FT232R being present.
+- Add a refreshing touch USB-serial chooser for direct D2XX; explicitly save replacement cable identities without switching adapters automatically.
+- Keep COM inventory and direct USB selection separate. Verify hot-plug, explicit replacement, persistence and status wording.
+
 ## 2026.11.29.2302
 
 - Use finite exponential map averages: 15-second window, three-second weight half-life, fresh visits after ten seconds; retain untouched saved cells.

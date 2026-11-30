@@ -28,9 +28,10 @@ class ConnectionTests(unittest.TestCase):
             if len(stop.waits)==2:stop.set()
         stop.wait=wait
         port=Port('COM9')
-        with patch('g2500_aldl.connection_ui.available_ports',side_effect=[OSError('temporary failure'),(port,)]):
+        with patch('g2500_aldl.connection_ui.available_ports',side_effect=[OSError('temporary failure'),(port,)]),patch('g2500_aldl.connection_ui.D2XXAPI') as api:
+            api.return_value.list_devices.return_value=[]
             inventory(stop,updates)
-        self.assertEqual(updates.get_nowait(),((port,),''))
+        self.assertEqual(updates.get_nowait(),((port,),'',(),''))
         self.assertTrue(updates.empty())
     def test_identity_renumbering_missing_and_ambiguity(self):
         saved=SimpleNamespace(com_port='COM3',com_serial='USB1',com_vid=1027,com_pid=24577,com_interface='',com_hwid='')
@@ -56,6 +57,29 @@ class ConnectionTests(unittest.TestCase):
             previous=path.read_bytes()
             with self.assertRaises(ValueError):save_selection(application,path,transport=dict(backend='invalid'))
             self.assertEqual(path.read_bytes(),previous)
+
+    def test_ftdi_replacement_is_explicit_and_saved(self):
+        from g2500_aldl.connection_ui import build_connection
+        root=tk.Tk();root.geometry('800x400')
+        cable=SimpleNamespace(device_type=5,serial_number='NEW',description='FT232R',opened=False)
+        try:
+            with patch('g2500_aldl.connection_ui.inventory'):
+                panel=build_connection(root,dict(backend='ft232r_d2xx',serial_number='OLD'))
+                panel.pack(fill='both',expand=True);root.update()
+                panel.render_inventory([],devices=[cable]);root.update()
+                self.assertEqual(panel.values()['serial_number'],'OLD')
+                self.assertIn('missing',str(panel.port_list.item('usb:OLD','values')))
+                tree=panel.port_list;tree.see('usb:NEW');root.update()
+                x,y,w,h=tree.bbox('usb:NEW')
+                tree.event_generate('<ButtonPress-1>',x=x+20,y=y+h//2)
+                tree.event_generate('<ButtonRelease-1>',x=x+20,y=y+h//2);root.update()
+                self.assertEqual(panel.values()['serial_number'],'NEW')
+                with tempfile.TemporaryDirectory() as folder:
+                    path=ensure_user_configuration(Path(folder)/'config.toml')
+                    application=next(a for a in APPLICATIONS if a.standard=='a179')
+                    save_selection(application,path,transport=panel.values())
+                    self.assertEqual(AppConfig.load(path).serial_number,'NEW')
+        finally:root.destroy()
 
     def test_serial_frame_lengths_and_reset_after_reopen(self):
         from test_transport import FakePort

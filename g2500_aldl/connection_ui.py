@@ -1,11 +1,15 @@
 """Touch connection choices with background, read-only hot-plug inventory."""
 import queue,threading
 from .connections import available_ports
+from .ftdi import D2XXAPI
 
 def inventory(stop,updates):
     while not stop.is_set():
-        try:result=(available_ports(),'')
-        except Exception as exc:result=((),f'Unable to list COM ports: {exc}')
+        try:ports,error=available_ports(),''
+        except Exception as exc:ports,error=(),f'Unable to list COM ports: {exc}'
+        try:devices,usb_error=tuple(d for d in D2XXAPI().list_devices() if d.device_type==5),''
+        except Exception as exc:devices,usb_error=(),f'Unable to list FT232R USB devices: {exc}'
+        result=(ports,error,devices,usb_error)
         # Keep only the newest inventory, including while Config is hidden.
         try:updates.get_nowait()
         except queue.Empty:pass
@@ -19,15 +23,19 @@ def build_connection(parent,saved):
     frame=ttk.Frame(parent)
     backend=saved.get('backend','ft232r_d2xx')
     selected={key:value for key,value in saved.items() if key.startswith('com_')}
-    ports={};updating=False;timer=None
+    usb_serial=saved.get('serial_number','auto')
+    ports={};usb_devices={};updating=False;timer=None;port_error='';usb_error=''
     controls=ttk.Frame(frame);controls.pack(fill='x')
     buttons={}
     def choose(value):
         nonlocal backend
         backend=value
         for key,button in buttons.items():button.configure(bg='#004080' if key==value else '#3b3b3b')
-        tree.configure(selectmode='browse' if value=='com' else 'none')
-        status.configure(text='FT232R direct USB · automatic reconnect · COM list shown below' if value!='com' else 'Tap your COM adapter · list refreshes automatically · automatic reconnect')
+        tree.configure(selectmode='browse')
+        tree.heading('port',text='COM port' if value=='com' else 'USB serial')
+        tree.column('port',width=pixels(frame,100 if value=='com' else 150))
+        status.configure(text=(usb_error or f'FT232R direct USB · selected: {usb_serial} · tap a cable to replace · automatic reconnect') if value!='com' else (port_error or 'Tap your COM adapter · list refreshes automatically · automatic reconnect'))
+        render_tree()
     for key,label in [('ft232r_d2xx','FT232R direct USB'),('com','Windows COM port')]:
         button=tk.Button(controls,text=label,command=lambda key=key:choose(key),fg='#ffffff',
             activebackground='#004080',activeforeground='#ffffff',relief='flat',font=('Segoe UI',12),
@@ -42,16 +50,20 @@ def build_connection(parent,saved):
     tree.configure(yscrollcommand=scroll.set);tree.pack(fill='both',expand=True)
     touch_list(tree,pixels(frame,48),on_select=lambda:picked())
     def picked(event=None):
-        if updating or backend!='com' or not tree.selection():return
+        nonlocal usb_serial
+        if updating or not tree.selection():return
         item=tree.selection()[0]
-        if item in ports:selected.clear();selected.update(ports[item].settings())
+        if backend=='com':
+            if item in ports:selected.clear();selected.update(ports[item].settings())
+        elif item in usb_devices:usb_serial=usb_devices[item].serial_number;choose(backend)
+        elif item=='__auto__':usb_serial='auto';choose(backend)
     tree.bind('<KeyRelease>',picked)
     stop=threading.Event();updates=queue.Queue(maxsize=1)
-    def render(items,error=''):
-        nonlocal updating,ports
+    def render_tree():
+        nonlocal updating
         updating=True
         try:
-            ports={p.device:p for p in items}
+            items=tuple(ports.values())
             chosen=selected.get('com_port','')
             # Follow the saved physical USB adapter across a COM-number change.
             serial=selected.get('com_serial')
@@ -62,7 +74,12 @@ def build_connection(parent,saved):
             if chosen in ports and serial and ports[chosen].serial!=serial:
                 desired[chosen]=(chosen,'Different adapter · selected USB adapter disconnected; tap to replace')
             if chosen and chosen not in desired:desired[chosen]=(chosen,'Selected adapter disconnected · will reconnect when available')
-            if not desired:desired['__empty__']=('—',error or 'No COM ports detected · plug in an adapter')
+            if not desired:desired['__empty__']=('—',port_error or 'No COM ports detected · plug in an adapter')
+            if backend!='com':
+                chosen='__auto__' if usb_serial=='auto' else 'usb:'+usb_serial
+                desired={'__auto__':('Auto','Use exactly one FT232R; pin its identity for this run')}
+                desired.update({key:(d.serial_number,d.description+(' · busy' if d.opened else ' · available')) for key,d in usb_devices.items()})
+                if chosen not in desired:desired[chosen]=(usb_serial,'Selected cable missing · tap the plugged-in cable to replace')
             for key in tree.get_children():
                 if key not in desired:tree.delete(key)
             for position,(key,values) in enumerate(desired.items()):
@@ -70,13 +87,16 @@ def build_connection(parent,saved):
                 else:tree.insert('','end',iid=key,values=values)
                 tree.move(key,'',position)
             if chosen and tree.exists(chosen) and tree.selection()!=(chosen,):tree.selection_set(chosen)
-            if error:status.configure(text=error+' · retrying automatically')
-            else:choose(backend)
         finally:updating=False
+    def render(items,error='',devices=(),device_error=''):
+        nonlocal ports,usb_devices,port_error,usb_error
+        ports={p.device:p for p in items};port_error=error;usb_error=device_error
+        usb_devices={'usb:'+d.serial_number:d for d in devices if d.device_type==5 and d.serial_number}
+        choose(backend)
     def poll():
         nonlocal timer
         if stop.is_set():return
-        try:items,error=updates.get_nowait();render(items,error)
+        try:render(*updates.get_nowait())
         except queue.Empty:pass
         timer=frame.after(250,poll)
     def destroy(event):
@@ -86,7 +106,7 @@ def build_connection(parent,saved):
     frame.bind('<Destroy>',destroy,add='+')
     def values():
         if backend=='com' and not selected.get('com_port'):raise ValueError('Tap an available COM port before saving')
-        return dict(backend=backend,**selected)
+        return dict(backend=backend,serial_number=usb_serial,**selected)
     frame.values=values;frame.port_list=tree;frame.backend_buttons=buttons;frame.render_inventory=render
     choose(backend);render(())
     threading.Thread(target=inventory,args=(stop,updates),daemon=True,name='COM inventory').start()

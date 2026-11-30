@@ -242,7 +242,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
                 devices=D2XXAPI().list_devices()
                 matches=[d for d in devices if d.device_type==5 and (pinned_serial is None or d.serial_number==pinned_serial)]
                 if not matches:
-                    raise OSError(missing_ftdi_status())
+                    raise OSError(missing_ftdi_status(devices,pinned_serial))
                 if pinned_serial is None:pinned_serial=select_ftdi_device(devices).serial_number
                 connection=D2XXReader(D2XXConfig(pinned_serial,baudrate=baud,frame_length=frame_length))
                 label=f'FT232R {pinned_serial} / D2XX {baud}'
@@ -261,7 +261,7 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
                         else:
                             devices=D2XXAPI().list_devices()
                             if not any(d.device_type==5 and d.serial_number==pinned_serial for d in devices):
-                                raise OSError(missing_ftdi_status())
+                                raise OSError(missing_ftdi_status(devices,pinned_serial))
                         checked=time.monotonic()
                     for event in reader.read_events():
                         if stop.is_set():

@@ -4,6 +4,18 @@ from g2500_aldl.live_status import live_status
 
 
 class LiveStatusTests(unittest.TestCase):
+    def test_other_ftdi_is_present_not_usb_missing(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from g2500_aldl.live_status import missing_ftdi_status
+        from g2500_aldl.connections import Port
+        with patch('g2500_aldl.connections.available_ports',return_value=(Port('COM6'),)):
+            text=missing_ftdi_status([SimpleNamespace(device_type=5,serial_number='NEW')],'OLD')
+        self.assertIn('OLD UNAVAILABLE',text)
+        self.assertIn('USB present: NEW',text)
+        self.assertIn('COM6',text)
+        self.assertNotIn('USB MISSING',text)
+
     def test_missing_hardware_status_from_receiver(self):
         from dataclasses import replace
         from pathlib import Path
