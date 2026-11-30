@@ -25,7 +25,7 @@ class MapView(tk.Frame):
         self.legend=tk.Canvas(self,height=64,bg='#050909',highlightthickness=0)
         self.legend.pack(fill='x',padx=8)
         area=tk.Frame(self,bg='#050909');area.pack(fill='both',expand=True)
-        self.area=area;self.iac_view=None;self.tps_view=None
+        self.area=area;self.iac_view=None;self.tps_view=None;self.o2_view=None
         self.canvas=tk.Canvas(area,bg='#050909',highlightthickness=0)
         ys=tk.Scrollbar(area,orient='vertical',command=self.canvas.yview,width=32)
         xs=tk.Scrollbar(area,orient='horizontal',command=self.canvas.xview,width=32)
@@ -40,20 +40,23 @@ class MapView(tk.Frame):
         self.metric=metric;self.refresh()
 
     def refresh(self):
-        if self.metric in ('IAC','TPS'):
+        if self.metric in ('IAC','TPS','O2'):
             self.area.pack_forget();self.legend.pack_forget()
             context=self.store.context or (self.store.standard,0)
             description=('IAC commanded position (steps), not measured valve position.\nBlank = no samples; inverted = updating. Return-to-idle learning starts after stationary idle establishes closed TPS; gaps and reconnects reset its timer.\n'+('' if context[0] in ('a179','a058') else 'IAC condition maps require the A179 or A058 decoder.')) if self.metric=='IAC' else 'RPM rows × MAP kPa columns; moving, engine-running samples.\nLeft: average TPS %. Right: TPS sample standard deviation (percentage points). Higher variation can reflect gear changes or mixed conditions, not necessarily hesitation.\nEach cell shows n, the sample count; variation needs n ≥ 2. Inverted = updating.'
             self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — '+description,wraplength=max(250,self.winfo_width()-16))
+            if self.metric=='O2':self.info.configure(text=f'{context[0].upper()} / PROM {context[1]} — Average O2 voltage: RPM × MAP on the left; RPM × TPS on the right.\nRunning-engine samples, including open loop. Blank = no samples; inverted = updating.')
             for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
-            from .iac_view import IACView,TPSView
-            attr='iac_view' if self.metric=='IAC' else 'tps_view'
-            if getattr(self,attr) is None:setattr(self,attr,IACView(self,self.store) if self.metric=='IAC' else TPSView(self,self.store,self.rpm_warning))
-            for view in (self.iac_view,self.tps_view):
+            from .iac_view import IACView,TPSView,O2View
+            attr={'IAC':'iac_view','TPS':'tps_view','O2':'o2_view'}[self.metric]
+            if getattr(self,attr) is None:
+                factory={'IAC':lambda:IACView(self,self.store),'TPS':lambda:TPSView(self,self.store,self.rpm_warning),'O2':lambda:O2View(self,self.store,self.rpm_warning)}
+                setattr(self,attr,factory[self.metric]())
+            for view in (self.iac_view,self.tps_view,self.o2_view):
                 if view is not None:view.pack_forget()
             view=getattr(self,attr);view.pack(fill='both',expand=True);view.refresh()
             return
-        for view in (self.iac_view,self.tps_view):
+        for view in (self.iac_view,self.tps_view,self.o2_view):
             if view is not None:view.pack_forget()
         if not self.area.winfo_manager():self.area.pack(fill='both',expand=True)
         if not self.legend.winfo_manager():self.legend.pack(fill='x',padx=8,before=self.area)

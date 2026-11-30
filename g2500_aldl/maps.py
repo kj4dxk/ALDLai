@@ -18,7 +18,8 @@ IAC_AXES={
     'IAC_Return':(tuple(range(0,3001,250)),tuple(range(0,31,2)),'RPM','Seconds since throttle closed'),
 }
 TPS_AXES={metric:(RPM_BINS,MAP_BINS,'RPM','MAP kPa') for metric in ('TPS_Average','TPS_Variation')}
-PAIR_AXES={**IAC_AXES,**TPS_AXES}
+O2_AXES={'O2_TPS':(RPM_BINS,tuple(range(0,101,5)),'RPM','TPS %')}
+PAIR_AXES={**IAC_AXES,**TPS_AXES,**O2_AXES}
 
 
 def cell_value(metric,entry):
@@ -88,6 +89,10 @@ class ObservedMaps:
                 self.updated[(key,cell)]=received;self.dirty.add(key)
             self._observe_iac(snapshot,received,context)
             self._observe_tps(snapshot,received,context)
+            tps=getattr(snapshot,'tps_percent',None)
+            oxygen=getattr(snapshot,'oxygen_voltage',None)
+            if tps is not None and oxygen is not None and math.isfinite(tps) and math.isfinite(oxygen) and 0<=tps<=100:
+                self._pair_add(context,'O2_TPS',rpm,min(tps,math.nextafter(100,0)),oxygen,received)
         self.wake.set()
 
     def reset_transients(self):
@@ -103,21 +108,21 @@ class ObservedMaps:
         idle=bool(s.raw_fields['MW2']&128)
         if idle and s.speed_mph==0:
             self.closed_tps=s.tps_voltage if self.closed_tps is None else min(self.closed_tps,s.tps_voltage)
-            self._iac_add(context,'IAC_Idle',s.coolant_f,0 if s.raw_fields['MCU2IO']&16 else 1,s.iac_steps,received)
+            self._pair_add(context,'IAC_Idle',s.coolant_f,0 if s.raw_fields['MCU2IO']&16 else 1,s.iac_steps,received)
         if self.closed_tps is None:return
         closed=s.tps_voltage<=self.closed_tps+.03
         if closed and self.was_closed is False:self.throttle_closed_at=received
         if not closed:self.throttle_closed_at=None
         self.was_closed=closed
         if closed and self.throttle_closed_at is not None:
-            self._iac_add(context,'IAC_Return',s.rpm,received-self.throttle_closed_at,s.iac_steps,received)
+            self._pair_add(context,'IAC_Return',s.rpm,received-self.throttle_closed_at,s.iac_steps,received)
 
-    def _iac_add(self,context,metric,row_value,column_value,value,received):
-        rows,columns,row_axis,column_axis=IAC_AXES[metric]
+    def _pair_add(self,context,metric,row_value,column_value,value,received):
+        rows,columns,row_axis,column_axis=PAIR_AXES[metric]
         if not (rows[0]<=row_value<rows[-1] and columns[0]<=column_value<columns[-1]):return
         cell=f'{bisect.bisect_right(rows,row_value)-1},{bisect.bisect_right(columns,column_value)-1}'
         key=(*context,metric)
-        data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='steps',
+        data=self.tables.setdefault(key,dict(version=1,standard=context[0],prom_id=context[1],metric=metric,unit='V' if metric in O2_AXES else 'steps',
             row_bins=list(rows),column_bins=list(columns),row_axis=row_axis,column_axis=column_axis,cells={}))
         entry=data['cells'].setdefault(cell,dict(sum=0,count=0));entry['sum']+=value;entry['count']+=1
         self.updated[(key,cell)]=received;self.dirty.add(key)

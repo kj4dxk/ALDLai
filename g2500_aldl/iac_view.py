@@ -2,7 +2,7 @@
 import tkinter as tk
 import tkinter.font as tkfont
 import time
-from .maps import IAC_AXES,TPS_AXES,PAIR_AXES,cell_value
+from .maps import IAC_AXES,TPS_AXES,PAIR_AXES,RPM_BINS,MAP_BINS,cell_value
 from .map_colors import displayed_range,cell_colors
 from .map_legend import draw_legend
 
@@ -21,6 +21,10 @@ class MapPanel(tk.Frame):
             title='TPS Variation' if variation else 'Average TPS'
             detail='Sample standard deviation within each RPM/load cell; needs at least two samples.' if variation else 'Average throttle position for moving, engine-running samples.'
             self.unit='percentage points' if variation else '%';self.summary='TPS standard deviation' if variation else 'Average TPS'
+        if metric in ('O2','O2_TPS'):
+            title='O2 vs RPM and MAP' if metric=='O2' else 'O2 vs RPM and TPS'
+            detail='Average oxygen-sensor voltage; running-engine samples, including open loop.'
+            self.unit='V';self.summary='Average O2 voltage'
         self.heading=tk.Label(self,text=title,bg='#050909',fg='#ffffff',font=('Segoe UI',14,'bold'),wraplength=300)
         self.heading.pack(fill='x',padx=6,pady=6)
         self.info=tk.Label(self,text=detail,bg='#050909',fg='#cccccc',font=('Segoe UI',10),wraplength=300,justify='left')
@@ -41,7 +45,7 @@ class MapPanel(tk.Frame):
 
     def refresh(self):
         _,cells,flashes=self.store.view(self.metric)
-        rows,columns,row_axis,column_axis=PAIR_AXES[self.metric]
+        rows,columns,row_axis,column_axis=(RPM_BINS,MAP_BINS,'RPM','MAP kPa') if self.metric=='O2' else PAIR_AXES[self.metric]
         values={cell:cell_value(self.metric,entry) for cell,entry in cells.items()}
         low,high=displayed_range(values.values());total=sum(e['count'] for e in cells.values())
         self.scale.configure(text=f'{self.summary} · {total} samples')
@@ -73,7 +77,8 @@ class MapPanel(tk.Frame):
                 bg,fg=cell_colors('IAC',value,updating,bounds=(low,high));x=left+col*cw
                 c.create_rectangle(x,y,x+cw,y+rh,fill=bg,outline='#004080')
                 if cell in cells:
-                    c.create_text(x+cw/2,y+18,text='—' if value is None else f'{value:.1f}',fill=fg,font=('Consolas',12))
+                    text='—' if value is None else f'{value:.3f}' if self.unit=='V' else f'{value:.1f}'
+                    c.create_text(x+cw/2,y+18,text=text,fill=fg,font=('Consolas',12))
                     c.create_text(x+cw/2,y+37,text=f"n={cells[cell]['count']}",fill=fg,font=('Consolas',9))
         if self.rpm_warning and row_axis=='RPM' and rows[0]<self.rpm_warning<rows[-1]:
             y=top+(self.rpm_warning-rows[0])/(rows[1]-rows[0])*rh
@@ -99,3 +104,7 @@ class IACView(PairedMapView):
 
 class TPSView(PairedMapView):
     def __init__(self,parent,store,rpm_warning=None):super().__init__(parent,store,TPS_AXES,rpm_warning)
+
+
+class O2View(PairedMapView):
+    def __init__(self,parent,store,rpm_warning=None):super().__init__(parent,store,('O2','O2_TPS'),rpm_warning)
