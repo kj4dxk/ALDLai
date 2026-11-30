@@ -6,7 +6,7 @@
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.29.2338**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.30.0007**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap the desired adapter row in the combined USB/COM list, then
 **Save and connect** at bottom right. An FTDI cable can appear once for direct
@@ -20,6 +20,14 @@ saved COM assignment and available hardware ID. A disconnected selection stays
 visible. [Connection behavior and validation](docs/Connections.md).
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
+An optional **VIN** field narrows Year, Engine, and Application / ECU choices
+offline; **Clear VIN** restores the full catalog. VIN engine codes have
+application-specific descriptions, with named 1985 Pontiac Parisienne 305
+four-barrel and 1991 GMC C1500 2WD 350 TBI / 700R4 entries. The wiring notice
+above the adapter list explains receive pins, diagnostic-resistor requirements,
+and ECU versus software sampling baud rates. Confirm the installed ECM/PROM;
+VIN filtering does not identify replacement hardware.
+[VIN filtering](docs/VIN-Filtering.md) · [Receive wiring](docs/Receive-Wiring-Notice.md).
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
 application/ECU choices in the right pane. **Open WinALDL application and bit notes**
 opens the selected ECU's notes as a text file in the default Windows app.
