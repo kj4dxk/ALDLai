@@ -102,11 +102,10 @@ class MapTests(unittest.TestCase):
                 for metric in ('BLM','INT','O2','Samples'):
                     view.choose(metric)
                     items=view.canvas.find_withtag('rpm-warning')
-                    self.assertEqual(len(items),2)
+                    self.assertEqual(len(items),1)
                     line=next(i for i in items if view.canvas.type(i)=='line')
                     self.assertEqual(view.canvas.itemcget(line,'fill'),'#ff0000')
                     self.assertEqual(float(view.canvas.itemcget(line,'width')),6)
-                    self.assertIn('maximum unverified',view.info.cget('text'))
                 other=MapView(root,store,dict(year=1992,model='Other',engine='4.3L'))
                 other.refresh();self.assertFalse(other.canvas.find_withtag('rpm-warning'))
             finally:root.destroy();self.finish(store)

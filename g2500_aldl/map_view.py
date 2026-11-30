@@ -52,7 +52,6 @@ class MapView(tk.Frame):
             ('sample counts' if self.metric=='Samples' else 'averages')+
             (' (% fuel correction; nominal 0 %)' if trim else f' ({METRICS[self.metric][1]})')+
             ('\n'+explanation if explanation else '')+
-            ('\nRed line: 4,000 RPM Chevrolet truck tach warning reference; G-van maximum unverified.' if self.rpm_warning else '')+
             '\nRPM rows × MAP kPa columns. Running-engine samples, including open loop.\nBlank = no samples. Inverted = updating now. Colors are a display scale.\n'+
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
@@ -86,6 +85,4 @@ class MapView(tk.Frame):
             # above all cell fills so updates cannot cover the warning line.
             y=rh+(self.rpm_warning-RPM_BINS[0])/(RPM_BINS[1]-RPM_BINS[0])*rh
             c.create_line(0,y,left+(len(MAP_BINS)-1)*cw,y,fill='#ff0000',width=6,tags='rpm-warning')
-            c.create_text(6,y-7,anchor='sw',text=f'{self.rpm_warning:,} RPM — Chevrolet tach warning reference',
-                          fill='#ff0000',font=('Segoe UI',12,'bold'),tags='rpm-warning')
         c.configure(scrollregion=(0,0,left+(len(MAP_BINS)-1)*cw,(len(RPM_BINS))*rh))
