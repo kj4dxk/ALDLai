@@ -342,10 +342,6 @@ class VanDisplay:
         self.menu_button.place(x=pixels(root,4),y=pixels(root,8),width=self.touch_target,height=self.touch_target)
         tk.Frame(self.sidebar,bg='#202020',height=self.touch_target+pixels(root,16)).pack(fill='x')
         self.menu_button.lift()
-        self.sidebar_title=tk.Label(self.sidebar,text='ALDLai',bg='#202020',fg='#ffffff',font=('Segoe UI',-26,'bold'),anchor='w')
-        self.sidebar_title.pack(fill='x',padx=18,pady=(5,2))
-        self.sidebar_subtitle=tk.Label(self.sidebar,text='Vehicle diagnostics',bg='#202020',fg='#aaaaaa',font=('Segoe UI',-12),anchor='w')
-        self.sidebar_subtitle.pack(fill='x',padx=18,pady=(0,26))
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
         self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
@@ -469,6 +465,8 @@ class VanDisplay:
             x,y,width,height=self.work_area()
             handle=ctypes.windll.user32.GetParent(self.root.winfo_id())
             ctypes.windll.user32.MoveWindow(handle,x+width//2,y,width-width//2,height,True)
+            from g2500_aldl.windows_chrome import apply
+            self.title_bar_style=apply(self.root)
         except (AttributeError,OSError):
             pass
 
@@ -868,8 +866,6 @@ class VanDisplay:
         collapsed=self.sidebar_collapsed
         self.sidebar.configure(width=self.sidebar_collapsed_width if collapsed else self.sidebar_expanded_width)
         self.menu_button.configure(text='☰')
-        for widget in (self.sidebar_title,self.sidebar_subtitle):
-            widget.configure(text='' if collapsed else ('ALDLai' if widget is self.sidebar_title else 'Vehicle diagnostics'))
         self.sidebar_version.configure(text='' if collapsed or self.active_page=='Focused' else __version__+'\n'+self.settings.connection_label)
         for name,button in self.nav_buttons.items():
             self.nav_rows[name].pack_configure(padx=4 if collapsed else 8)
