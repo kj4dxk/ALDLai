@@ -108,7 +108,10 @@ def smoke_test(output):
                 from .connections import available_ports
                 assert isinstance(available_ports(),tuple)
                 assert ui.config_view.connection.port_list.winfo_class()=='Treeview'
+                assert not hasattr(ui.config_view.connection,'backend_buttons')
+                assert ui.config_view.save_button.pack_info()['side']=='right'
                 report['com_support']=True
+                report['unified_adapter_list']=True
                 ui.menu_button.invoke();root.update_idletasks()
                 assert ui.sidebar_collapsed and ui.sidebar.winfo_width()==ui.sidebar_collapsed_width
                 assert ui.config_view.winfo_manager()=='pack'

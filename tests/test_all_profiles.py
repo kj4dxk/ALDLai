@@ -143,10 +143,10 @@ class AllProfilesTests(unittest.TestCase):
                 self.assertTrue(ui.sidebar_collapsed)
                 self.assertEqual(ui.sidebar.winfo_width(),ui.sidebar_collapsed_width)
                 self.assertEqual(ui.config_view.winfo_manager(),'pack')
-                self.assertEqual(ui.config_actions.winfo_children()[0].cget('text'),'✓')
+                self.assertEqual(ui.config_view.save_button.cget('text'),'Save and connect')
                 ui.toggle_sidebar();root.update_idletasks()
                 self.assertEqual(ui.sidebar.winfo_width(),ui.sidebar_expanded_width)
-                self.assertEqual(ui.config_actions.winfo_children()[0].cget('text'),'Save and connect')
+                self.assertEqual(ui.config_view.save_button.pack_info()['side'],'right')
                 self.assertEqual(ui.nav_buttons['Config'].cget('bg'),'#333333')
                 self.assertFalse(ui.dashboard.winfo_manager())
                 self.assertEqual(ui.config_view.winfo_manager(),'pack')
@@ -187,7 +187,7 @@ class AllProfilesTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as folder:
                 path=Path(folder)/'config.toml'
-                root.after(50,lambda:click('Cancel'))
+                root.after(50,lambda:next(child for child in root.winfo_children() if child.winfo_class()=='Toplevel').destroy())
                 self.assertIsNone(choose_vehicle(root,path));self.assertFalse(path.exists())
                 root.after(50,lambda:click('Save and connect'))
                 selected=choose_vehicle(root,path)

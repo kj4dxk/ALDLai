@@ -60,6 +60,8 @@ class TouchChooserTests(unittest.TestCase):
                 self.assertEqual(years.selection(),before)
                 self.assertNotEqual(years.yview()[0],before_view)
                 buttons=[w for w in descendants(frame) if w.winfo_class()=='TButton']
+                self.assertFalse(any(w.cget('text')=='Cancel' for w in buttons))
+                self.assertEqual(frame.save_button.pack_info()['side'],'right')
                 self.assertTrue(all(w.winfo_height()>=target for w in buttons))
         finally:root.destroy()
 

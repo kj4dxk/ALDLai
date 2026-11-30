@@ -368,7 +368,6 @@ class VanDisplay:
             button.bind('<Enter>',lambda event,label=name:self.show_nav_hint(event.widget,label))
             button.bind('<Leave>',lambda event:self.hide_nav_hint())
             self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
-        self.config_actions=tk.Frame(self.sidebar,bg='#202020')
         self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
@@ -878,9 +877,10 @@ class VanDisplay:
     def configure_vehicle(self):
         if self.closing:return
         from g2500_aldl.selection import build_chooser
-        if self.config_view is None:
-            self.config_view=build_chooser(self.view_host,on_save=self.apply_vehicle,
-                on_cancel=self.close if self.setup_only else self.show_dashboard,actions_parent=self.config_actions)
+        if self.config_view is None or getattr(self,'config_discarded',False):
+            if self.config_view is not None:self.config_view.destroy()
+            self.config_view=build_chooser(self.view_host,on_save=self.apply_vehicle)
+            self.config_discarded=False
             self.pages['Config']=self.config_view
         self.show_page('Config')
         if self.sidebar_collapsed:self.update_sidebar()
@@ -906,12 +906,6 @@ class VanDisplay:
             button.configure(text=self.nav_icons[name] if collapsed else name,
                 font=('Segoe MDL2 Assets',-pixels(self.root,20)) if collapsed else ('Segoe UI',-pixels(self.root,15)),
                 padx=7 if collapsed else 12)
-        if self.config_actions.winfo_manager():self.config_actions.pack_configure(padx=4 if collapsed else 14)
-        for button in self.config_actions.winfo_children():
-            if not hasattr(button,'action_label'):button.action_label=button.cget('text')
-            button.configure(text=('✓' if button.action_label=='Save and connect' else '×') if collapsed else button.action_label)
-            button.bind('<Enter>',lambda event,label=button.action_label:self.show_nav_hint(event.widget,label))
-            button.bind('<Leave>',lambda event:self.hide_nav_hint())
         self.root.after_idle(self.paint)
 
     def show_nav_hint(self,button,label):
@@ -927,14 +921,15 @@ class VanDisplay:
 
     def show_page(self,name):
         self.hide_nav_hint()
+        if getattr(self,'active_page',None)=='Config' and name!='Config':
+            self.config_discarded=True
+            if self.config_view is not None:self.config_view.save_pulse.stop()
         self.active_page=name
         for page in self.pages.values():page.pack_forget()
         self.pages[name].pack(fill='both',expand=True)
         for label,button in self.nav_buttons.items():
             button.configure(bg='#333333' if label==name else '#202020')
             self.nav_indicators[label].configure(bg='#60cdff' if label==name else '#202020')
-        self.config_actions.pack_forget()
-        if name=='Config':self.config_actions.pack(fill='x',padx=14,pady=18)
         self.footer.pack_forget()
         if name!='Focused':self.footer.pack(side='bottom',fill='x',before=self.view_host)
         self.sidebar_version.configure(text='' if name=='Focused' or self.sidebar_collapsed else __version__+'\n'+self.settings.connection_label)

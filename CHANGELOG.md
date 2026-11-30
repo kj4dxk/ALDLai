@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11.29.2312
+
+- Merge direct FT232R USB and Windows COM paths into one refreshing adapter list. Select the desired connection by its row; remove backend switch buttons.
+- Place Save and connect at bottom right; remove Cancel. Leaving Config discards the draft and returning reloads saved choices.
+- Keep Save visible when the sidebar collapses. Verify adapter selection, navigation cancellation and button placement. 148 tests completed; five capture-dependent checks skipped.
+
 ## 2026.11.29.2308
 
 - Verify an open FT232R through FT_GetDeviceInfo on its own handle. Windows enumeration can hide the serial/type of an already-open device; this must not trigger a false unplug.

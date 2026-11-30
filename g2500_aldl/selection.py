@@ -48,7 +48,7 @@ def save_selection(application,path=None,transport=None):
         if os.path.exists(temp):os.unlink(temp)
     return path
 
-def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=None):
+def build_chooser(parent,path=None,on_save=None):
     import tkinter as tk
     from tkinter import ttk,messagebox
     from .touch_ui import pixels,touch_list,touch_text,SaveButtonPulse
@@ -150,13 +150,10 @@ def build_chooser(parent,path=None,on_save=None,on_cancel=None,actions_parent=No
         except (OSError,ValueError) as exc:
             messagebox.showerror('Unable to apply configuration',str(exc),parent=window);return
         pulse.stop()
-    if actions_parent is None:
-        buttons=ttk.Frame(frame);buttons.grid(row=7,column=0,sticky='ew',pady=(8,0))
-    else:buttons=actions_parent
+    buttons=ttk.Frame(frame);buttons.grid(row=7,column=0,sticky='ew',pady=(8,0))
     save_button=ttk.Button(buttons,text='Save and connect',command=save)
-    save_button.pack(side='top' if actions_parent else 'left',fill='x',pady=4)
+    save_button.pack(side='right',pady=4)
     pulse=SaveButtonPulse(save_button)
-    ttk.Button(buttons,text='Cancel',command=on_cancel or frame.destroy).pack(side='top' if actions_parent else 'left',fill='x',pady=4)
     def selected(view,kind):
         nonlocal year,engine
         if not view.selection():return
@@ -179,7 +176,7 @@ def choose_vehicle(parent,path=None):
     window.geometry('900x760');window.minsize(760,600)
     result=[]
     def selected(application):result.append(application);window.destroy()
-    build_chooser(window,path,on_save=selected,on_cancel=window.destroy)
+    build_chooser(window,path,on_save=selected)
     if parent.winfo_viewable():window.transient(parent)
     window.grab_set();parent.wait_window(window)
     return result[0] if result else None
