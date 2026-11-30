@@ -21,6 +21,7 @@ from g2500_aldl.display_labels import short_label,full_label
 from g2500_aldl.uptime import uptime_text
 from g2500_aldl.storage import application_directory
 from g2500_aldl.fuel_trim import correction_text
+from g2500_aldl.idle_tracking import target_rpm_color
 
 # Vehicle and cable selection come from config.toml beside the EXE.
 BACKGROUND = '#050909'
@@ -628,6 +629,8 @@ class VanDisplay:
                             voltage=float(self.history[j][1][value_row])
                             if voltage < 0.45: color=O2_LEAN
                             elif voltage > 0.45: color=O2_RICH
+                        elif row[0]=='data' and names[value_row]=='Idle RPM':
+                            color=self.history[j][5] if len(self.history[j])>5 else IRRELEVANT
                         self.text(start+j*value_width+4,yy+row_height/2,value,value_width-8,
                                   bold if j==0 else font,color=color)
                 value_row+=1
@@ -740,7 +743,8 @@ class VanDisplay:
                 self.latest_snapshot=snapshot
                 self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
                                          flag_relevance(snapshot),
-                                         self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4))))
+                                         self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4)),
+                                         target_rpm_color(snapshot)))
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()
@@ -762,7 +766,8 @@ class VanDisplay:
             self.history.appendleft((saved.timestamp(row).split(' ')[1],
                                      display_values(snapshot),display_values(snapshot,latest=True),
                                      flag_relevance(snapshot),
-                                     average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4))))
+                                     average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4)),
+                                     target_rpm_color(snapshot)))
         self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
         self.latest_snapshot=saved.rows[-1].snapshot
 

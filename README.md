@@ -462,3 +462,8 @@ deviation blank. Online Welford statistics persist with each map and resume
 after reload. Each pane uses its own dynamic smooth color scale. Variation
 reflects the spread of observations, including mixed gears/conditions, and does
 not by itself establish hesitation. Maps > Samples remains the coverage map.
+
+The Idle Speed Target readings are colored by absolute actual-RPM error during
+stationary ECM-indicated idle: green <=25 RPM, yellow <=50, orange <=100, red
+above 100. These are display bands, not factory fault limits. Engine-off, moving
+or non-idle readings are gray. Each historical cell uses its own sample state.
