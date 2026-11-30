@@ -3,7 +3,7 @@ import time
 import tkinter as tk
 from .maps import RPM_BINS,MAP_BINS,METRICS
 from .fuel_trim import correction_percent
-from .map_colors import PALETTE,SCALES,cell_colors,contrast_text,displayed_range
+from .map_colors import PALETTE,SCALES,cell_colors,contrast_text,displayed_range,smooth_color
 
 
 class MapView(tk.Frame):
@@ -56,12 +56,13 @@ class MapView(tk.Frame):
             (self.store.error or (f'{len(self.store.load_errors)} map file(s) could not be loaded' if self.store.load_errors else str(self.store.directory))))
         for name,button in self.buttons.items():button.configure(bg='#004080' if name==self.metric else '#333333')
         unit=SCALES[self.metric][2]
-        legend=self.legend;legend.delete('all');sw=max(1,legend.winfo_width()/len(PALETTE))
-        for i,color in enumerate(PALETTE):
-            if low==high:color=PALETTE[len(PALETTE)//2]
-            legend.create_rectangle(i*sw,0,(i+1)*sw,26,fill=color,outline='')
-            value=low+(high-low)*i/len(PALETTE)
-            legend.create_text((i+.5)*sw,13,text=f'{value:.1f}',fill=contrast_text(color),font=('Consolas',10))
+        legend=self.legend;legend.delete('all');width=max(1,legend.winfo_width());strips=min(512,width)
+        for i in range(strips):
+            color=smooth_color(i/max(1,strips-1) if low!=high else .5)
+            legend.create_rectangle(i*width/strips,0,(i+1)*width/strips,26,fill=color,outline='')
+        for i in range(7):
+            t=i/6;value=low+(high-low)*t;color=smooth_color(t if low!=high else .5)
+            legend.create_text(t*max(1,width-52)+26,13,text=f'{value:.1f}',fill=contrast_text(color),font=('Consolas',10))
         caption=f'Auto scale: {low:.3g} to {high:.3g} {unit}' if values else 'Auto scale: waiting for samples'
         legend.create_text(0,43,anchor='w',text=caption,fill='#ffffff',font=('Segoe UI',10))
         c=self.canvas;c.delete('all');cw=max(76,(c.winfo_width()-90)/11);rh=48;left=90;now=time.monotonic()
