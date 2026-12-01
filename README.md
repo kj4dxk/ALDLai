@@ -1,18 +1,18 @@
 # ALDLai
 
-## [Download ALDLai.exe — latest Windows x64 release](https://github.com/kj4dxk/ALDLai/releases/latest/download/ALDLai.exe)
+## [Download ALDLai.exe â€” latest Windows x64 release](https://github.com/kj4dxk/ALDLai/releases/latest/download/ALDLai.exe)
 
 **Download and double-click. No Python or application installation needed.**
 [Release notes and other downloads](https://github.com/kj4dxk/ALDLai/releases/latest).
 
 Source repository for a 1992 GMC G2500 5.7L TBI ALDL reader.
-Current version: **2026.11.30.0007**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
+Current version: **2026.11.30.1113**. Connections: **FT232R direct USB through FTDI D2XX**, or a compatible WinALDL sampling cable through **Windows COM**.
 
 In **Config**, tap the desired adapter row in the combined USB/COM list, then
 **Save and connect** at bottom right. An FTDI cable can appear once for direct
 USB/D2XX and once for its Windows COM connection. The list refreshes every
 second as adapters are plugged in or removed; it never opens ports to identify
-them. Both backends reconnect automatically with interruptible 1–5 second
+them. Both backends reconnect automatically with interruptible 1â€“5 second
 retry delays. USB COM adapters with unique serial numbers are matched by USB
 identity even if their COM number changes; missing or ambiguous adapters wait
 instead of selecting another one. Adapters without a serial number use their
@@ -20,7 +20,7 @@ saved COM assignment and available hardware ID. A disconnected selection stays
 visible. [Connection behavior and validation](docs/Connections.md).
 
 **Vehicle configuration:** All 14 WinALDL 1.10a decoder families are available.
-**Maps → Intake** adds side-by-side intake depression and model-residual maps
+**Maps â†’ Intake** adds side-by-side intake depression and model-residual maps
 for the G2500 A179/PROM 5861. They use per-session engine-off references and
 two-interval settling gates; missing references leave cells blank. The residual
 is an assumed-model comparison, not a factory fault threshold.
@@ -32,7 +32,7 @@ four-barrel and 1991 GMC C1500 2WD 350 TBI / 700R4 entries. The wiring notice
 above the adapter list explains receive pins, diagnostic-resistor requirements,
 and ECU versus software sampling baud rates. Confirm the installed ECM/PROM;
 VIN filtering does not identify replacement hardware.
-[VIN filtering](docs/VIN-Filtering.md) · [Receive wiring](docs/Receive-Wiring-Notice.md).
+[VIN filtering](docs/VIN-Filtering.md) Â· [Receive wiring](docs/Receive-Wiring-Notice.md).
 Use the Windows Settings style sidebar: **Config** opens year, engine-size, and
 application/ECU choices in the right pane. **Open WinALDL application and bit notes**
 opens the selected ECU's notes as a text file in the default Windows app.
@@ -115,7 +115,7 @@ connector; use the molded letters rather than guessing connector orientation.
 | Green | RTS#, handshake output | Not needed for the receive-data connection |
 | Red | VCC / VCCIO, variant-dependent | VREG1V8: power output, not needed for receive data. VIP: external I/O-voltage reference input, required for its interface. Never connect to vehicle 12 V. |
 
-The linked **VIP-WE** variant requires an external **1.8–5.25 V VCCIO reference**
+The linked **VIP-WE** variant requires an external **1.8â€“5.25 V VCCIO reference**
 to set its logic levels; its red wire is an **input**, unlike the power-output
 wire on the VREG1V8 variant. See [FTDI's VIP product description](https://ftdichip.com/products/ttl-232rg-vip-we/)
 and the cable datasheet. The shared RXD/TXD wire colors do not make the two
@@ -133,8 +133,8 @@ Use the signal names and documentation for your actual cable. The photo's
 **green TXD / white RXD** and the TTL-232RG cable's **orange TXD / yellow RXD**
 are different color schemes; do not combine them.
 
-The optional **10 kΩ resistor between ALDL A and B** selects an ECM diagnostic
-mode rather than connecting receive data. The 10 kΩ mode indication was clear
+The optional **10 kÎ© resistor between ALDL A and B** selects an ECM diagnostic
+mode rather than connecting receive data. The 10 kÎ© mode indication was clear
 in all 458 samples across the initial recording and test drive; that does not
 prove the absence of a resistor elsewhere in the cable.
 

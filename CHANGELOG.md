@@ -1,5 +1,13 @@
 # Release notes
 
+## 2026.11.30.1113
+
+- Added Maps → Intake with paired intake-depression and model-residual maps for G2500 A179/PROM 5861.
+- Uses each recording/session’s stable engine-off pressure and closed-TPS reference, warm-engine checks and two quiet intervals before accepting samples.
+- Saves per-cell model/reference metadata; missing or stale references do not invent values. Offline importer fills only Intake maps from saved raw logs and deduplicates captures.
+- Responsive map controls and equal-width paired panels keep both maps accessible in narrow windows.
+- Validation: 175 tests completed, 170 passed with five capture-dependent skips; packaged UI/logging/map checks passed.
+
 ## 2026.11.29.2338
 
 - Public standalone release combining the recent dashboard, mapping and adapter updates.
